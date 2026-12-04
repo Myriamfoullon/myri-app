@@ -39,6 +39,23 @@ small,.hint{color:var(--muted);font-size:12px}
 #autosaveStatus{display:block;margin-top:2px;color:#267052;font-weight:650}.notice{background:var(--gold);border-radius:10px;padding:11px;font-size:13px;color:#665637}
 .dayitem{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:11px 0;gap:10px}
 .dayitem:last-child{border:0}
+
+main:has(#cronologia.active) ~ .stickySave{display:none}
+#cronologia .myri-timeline-controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+#cronologia .myri-timeline-controls .field{flex:1 1 165px;max-width:280px}
+#cronologia .myri-timeline-controls button{min-height:44px}
+#cronologia .myri-timeline-group{margin-top:20px}
+#cronologia .myri-timeline-group h3{margin:0 0 10px}
+#cronologia .myri-timeline-items{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+#cronologia .myri-timeline-item{display:grid;grid-template-columns:minmax(4.4rem,auto) minmax(0,1fr);gap:10px;border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:10px;background:#fbfdfc;padding:10px}
+#cronologia .myri-timeline-sintoma{border-left-color:#a06b43}
+#cronologia .myri-timeline-medicamento{border-left-color:#467b66}
+#cronologia .myri-timeline-signo{border-left-color:#596c98}
+#cronologia .myri-timeline-time{align-self:start;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--teal)}
+#cronologia .myri-timeline-item p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#cronologia .myri-timeline-title{display:block;overflow-wrap:anywhere}
+#cronologia .myri-timeline-type{display:block;margin-bottom:1px;font-weight:650;color:#476166;font-size:12px}
+
 @media(min-width:650px){main{padding:20px 20px 100px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.field.full{grid-column:1/-1}}
 @media print{#myriCloudPanel,header,.tabs,.stickySave,.noprint{display:none!important}body{background:white}.panel{display:block!important}.card{break-inside:avoid;box-shadow:none}main{max-width:none;padding:0}}
 
@@ -121,13 +138,26 @@ small,.hint{color:var(--muted);font-size:12px}
 .quick-card .quick-symptom-detail {white-space:pre-wrap; overflow-wrap:anywhere}
 .quick-card #quickFeedback {min-height:1.4em; margin-bottom:0}
 
+
+.myri-history-search {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 12px}
+.myri-history-controls {grid-column:1/-1}
+.myri-history-day {padding:10px 0;border-top:1px solid var(--line)}
+.myri-history-day h3 {margin:0;font-size:15px}
+.myri-history-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.myri-history-matches {padding-inline-start:1.4rem;margin:8px 0 0}
+.myri-history-match {padding:4px 0;overflow-wrap:anywhere}
+.myri-history-match span {white-space:pre-line}
+#myriHistoryMore[hidden] {display:none!important}
+@media(max-width:480px){.myri-history-search{grid-template-columns:repeat(2,minmax(0,1fr))}
+.myri-history-search>.field:nth-child(-n+2){grid-column:1/-1}}
+
 </style>
 </head>
 <body>
 <header><h1>Registro diario · Myri</h1><p>Un espacio sencillo para registrar cómo estás y compartirlo con tu equipo de salud.</p></header>
 <main>
 <nav class="tabs noprint">
-<button class="active" data-tab="dia">Mi día</button><button data-tab="vitales">Sueño, ánimo y signos</button><button data-tab="eventos">Eventos</button><button data-tab="evolucion">Evolución</button><button data-tab="historial">Historial y exportación</button>
+<button class="active" data-tab="dia">Mi día</button><button data-tab="vitales">Sueño, ánimo y signos</button><button data-tab="eventos">Eventos</button><button type="button" data-tab="cronologia">Cronología</button><button data-tab="evolucion">Evolución</button><button data-tab="historial">Historial y exportación</button>
 </nav>
 
 <section id="dia" class="panel active">
@@ -145,6 +175,7 @@ small,.hint{color:var(--muted);font-size:12px}
   <div class="quick-choice">
     <button id="quickOpenMed" type="button" class="btn secondary" aria-controls="quickMedicineDetails">＋ Toma</button>
     <button id="quickOpenSym" type="button" class="btn secondary" aria-controls="quickSymptomDetails">＋ Síntoma</button>
+    <button id="myriTimelineFromDay" type="button" class="btn secondary">Ver cronología</button>
   </div>
   <details id="quickMedicineDetails">
     <summary>Registrar una toma</summary>
@@ -178,8 +209,19 @@ small,.hint{color:var(--muted);font-size:12px}
 <p class="hint">La lista aparece todos los días. Marca únicamente las dosis que hayas tomado y registra la hora real. Las casillas comienzan desmarcadas; no se registra ninguna toma por defecto.</p>
 <div id="medications"></div>
 <details class="noprint" style="margin-top:12px">
- <summary>Lista habitual privada</summary>
+ <summary id="habitPrivateSummary">Lista habitual privada</summary>
  <p class="hint">Myri usa la lista más reciente guardada en este dispositivo. Si es un dispositivo nuevo o no aparece tu lista, puedes cargar el archivo privado. Esta lista no marca tomas automáticamente.</p>
+ <p class="hint" id="habitScope">Los cambios de la lista se aplican a los días nuevos de este dispositivo. No modifican los registros ya guardados ni marcan tomas.</p>
+ <div class="btnrow"><button id="habitOpen" class="btn secondary" type="button" aria-controls="habitForm" aria-expanded="false">Editar lista habitual</button></div>
+ <form id="habitForm" aria-describedby="habitScope" hidden style="margin:12px 0">
+  <div id="habitRows"></div>
+  <div class="btnrow">
+   <button id="habitAdd" class="btn secondary" type="button">＋ Agregar a la lista</button>
+   <button id="habitSave" class="btn" type="submit">Guardar lista</button>
+   <button id="habitCancel" class="btn secondary" type="button">Cancelar</button>
+  </div>
+ </form>
+ <p id="habitStatus" class="hint" role="status"></p>
  <div class="field"><label for="myriTemplateImport">Cargar lista habitual desde JSON</label><input id="myriTemplateImport" type="file"></div>
  <p id="myriTemplateStatus" class="hint" role="status"></p>
 </details>
@@ -250,6 +292,22 @@ small,.hint{color:var(--muted);font-size:12px}
 </section>
 
 
+
+<section id="cronologia" class="panel" aria-labelledby="myriTimelineTitle">
+  <div class="card">
+    <h2 id="myriTimelineTitle">Cronología del día</h2>
+    <p class="hint">Consulta las tomas, los síntomas y los signos vitales registrados en este dispositivo. Esta vista no modifica tus datos.</p>
+    <div class="myri-timeline-controls">
+      <div class="field">
+        <label for="myriTimelineDate">Fecha de la cronología</label>
+        <input type="date" id="myriTimelineDate">
+      </div>
+      <button type="button" class="btn secondary" id="myriTimelineToday">Volver a hoy</button>
+    </div>
+    <p id="myriTimelineStatus" class="hint" role="status" aria-live="polite"></p>
+    <div id="myriTimelineContent"></div>
+  </div>
+</section>
 <section id="evolucion" class="panel">
 <div class="card">
   <div class="inline" style="justify-content:space-between;align-items:flex-start">
@@ -296,6 +354,24 @@ small,.hint{color:var(--muted);font-size:12px}
 </div>
 </section>
 <section id="historial" class="panel">
+<section class="card noprint" aria-labelledby="myriHistorySearchTitle">
+  <h2 id="myriHistorySearchTitle">Buscar en el historial</h2>
+  <form id="myriHistorySearch" role="search" class="myri-history-search">
+    <div class="field"><label for="myriHistoryQuery">¿Qué buscas?</label>
+      <input type="search" id="myriHistoryQuery" maxlength="100" placeholder="Ej. dolor de cabeza, presión o un medicamento" autocomplete="off"></div>
+    <div class="field"><label for="myriHistoryKind">Tipo de registro</label>
+      <select id="myriHistoryKind">
+        <option value="">Todos</option><option value="med">Medicamentos</option><option value="sym">Síntomas</option>
+        <option value="vital">Signos vitales</option><option value="note">Notas y eventos</option><option value="routine">Alimentos y otros</option>
+      </select></div>
+    <div class="field"><label for="myriHistoryFrom">Desde (opcional)</label><input type="date" id="myriHistoryFrom"></div>
+    <div class="field"><label for="myriHistoryTo">Hasta (opcional)</label><input type="date" id="myriHistoryTo"></div>
+    <div class="btnrow myri-history-controls"><button class="btn" type="submit">Buscar</button><button class="btn secondary" id="myriHistoryClear" type="reset">Limpiar</button></div>
+  </form>
+  <p id="myriHistoryState" class="hint" role="status" aria-live="polite">Escribe una palabra o usa los filtros. La búsqueda se hace solo en los días guardados en este dispositivo.</p>
+  <div id="myriHistoryResults"></div>
+  <button id="myriHistoryMore" class="btn secondary" type="button" hidden>Ver más resultados</button>
+</section>
 <div class="card">
 <h2>Registros guardados</h2>
 <p class="hint">El autoguardado conserva tus cambios en este navegador y dispositivo. Para consultar desde otro equipo, exporta un respaldo y compártelo de forma segura. La sincronización privada con Ricardo requiere una etapa adicional.</p>
@@ -520,8 +596,8 @@ const fields=['date','daynote','fluidTotal','nightSymptoms','bed','sleep','wake'
 let specials=[],exercises=[];
 let entries=[],vitals=[],medications=[],moods=[{when:'Mañana',time:'',sad:0,anxiety:0},{when:'Noche',time:'',sad:0,anxiety:0}];
 const PRIVATE_TEMPLATE_KEY='myriMedicationTemplateLocalV1';
-function privateMedItems(items){
- if(!Array.isArray(items)||!items.length||items.length>100)throw Error('No encontré una lista habitual válida.');
+function privateMedItems(items,{allowEmpty=false}={}){
+ if(!Array.isArray(items)||(!allowEmpty&&!items.length)||items.length>100)throw Error('No encontré una lista habitual válida.');
  return items.map(m=>{
   const name=String(m?.name??'').trim(),dose=String(m?.dose??'').trim();
   const when=['Mañana','Tarde','Noche','Otro'].includes(m?.when)?m.when:'Otro';
@@ -532,7 +608,7 @@ function privateMedItems(items){
 function getPrivateTemplate(){
  try{
   const raw=localStorage.getItem(PRIVATE_TEMPLATE_KEY);
-  if(raw)return privateMedItems(JSON.parse(raw));
+  if(raw!==null)return privateMedItems(JSON.parse(raw),{allowEmpty:true});
  }catch{}
  // Only recover the most recent list already stored on this device.
  const records=Object.entries(all()).sort(([a],[b])=>b.localeCompare(a));
@@ -543,6 +619,100 @@ function getPrivateTemplate(){
  return [];
 }
 function defaultMedications(){return getPrivateTemplate().map((m,i)=>({...m,id:'usual-'+i,taken:false,time:'',extra:false}));}
+const HABIT_SLOTS=['Mañana','Tarde','Noche','Otro'];
+const habitForm=$('habitForm'), habitRows=$('habitRows'), habitStatus=$('habitStatus'), habitOpen=$('habitOpen');
+// These controls configure the local template, never the record for this day.
+for(const type of ['input','change']){
+ $('habitPrivateSummary').parentElement.addEventListener(type,e=>e.stopPropagation());
+}
+function habitShowEmpty(){
+ const empty=habitRows.querySelector('[data-habit-empty]');
+ const hasRows=Boolean(habitRows.querySelector('[data-habit-row]'));
+ if(!hasRows&&!empty){
+  const note=document.createElement('p');
+  note.className='hint';
+  note.dataset.habitEmpty='';
+  note.textContent='La lista está vacía. Puedes agregar un medicamento o guardar la lista vacía para los días nuevos.';
+  habitRows.append(note);
+ }else if(hasRows&&empty)empty.remove();
+ $('habitAdd').disabled=habitRows.querySelectorAll('[data-habit-row]').length>=100;
+}
+let habitNextId=0;
+function habitAddRow(item={},focus=false){
+ const row=document.createElement('fieldset');
+ row.className='entry';
+ row.style.cssText='display:block;min-width:0;margin:8px 0';
+ row.dataset.habitRow='';
+ const legend=document.createElement('legend');
+ legend.textContent='Medicamento en la lista';
+ row.append(legend);
+ const grid=document.createElement('div');grid.className='grid';
+ row.append(grid);
+ const id='habitItem'+(++habitNextId);
+ function field(text,control,suffix){
+  const wrapper=document.createElement('div');wrapper.className='field';
+  const label=document.createElement('label');
+  control.id=id+suffix;label.htmlFor=control.id;label.textContent=text;
+  wrapper.append(label,control);grid.append(wrapper);
+ }
+ const name=document.createElement('input');
+ name.type='text';name.maxLength=150;name.required=true;name.value=item.name??'';name.dataset.habitName='';
+ name.autocomplete='off';
+ field('Nombre',name,'Name');
+ const dose=document.createElement('input');
+ dose.type='text';dose.maxLength=150;dose.value=item.dose??'';dose.dataset.habitDose='';
+ dose.autocomplete='off';
+ field('Dosis anotada (opcional)',dose,'Dose');
+ const when=document.createElement('select');
+ when.dataset.habitWhen='';
+ for(const v of HABIT_SLOTS)when.append(new Option(v,v));
+ when.value=HABIT_SLOTS.includes(item.when)?item.when:'Otro';
+ field('Momento del registro',when,'When');
+ const remove=document.createElement('button');
+ remove.type='button';remove.className='btn danger';remove.textContent='Quitar de la lista';
+ remove.style.marginTop='9px';
+ remove.onclick=()=>{
+  row.remove();
+  habitShowEmpty();
+  $('habitAdd').focus();
+ };
+ row.append(remove);habitRows.append(row);habitShowEmpty();
+ if(focus)name.focus();
+}
+function habitClose(message){
+ habitForm.hidden=true;
+ habitOpen.setAttribute('aria-expanded','false');
+ habitOpen.disabled=false;
+ habitRows.replaceChildren();
+ habitStatus.textContent=message;
+ habitOpen.focus();
+}
+habitOpen.onclick=()=>{
+ habitRows.replaceChildren();
+ getPrivateTemplate().forEach(item=>habitAddRow(item));
+ habitShowEmpty();
+ habitForm.hidden=false;
+ habitOpen.setAttribute('aria-expanded','true');
+ habitOpen.disabled=true;
+ habitStatus.textContent='';
+ (habitRows.querySelector('[data-habit-name]')||$('habitAdd')).focus();
+};
+$('habitAdd').onclick=()=>habitAddRow({},true);
+$('habitCancel').onclick=()=>habitClose('Cambios descartados. La lista guardada sigue igual.');
+habitForm.onsubmit=e=>{
+ e.preventDefault();
+ try{
+  const values=Array.from(habitRows.querySelectorAll('[data-habit-row]'),row=>({
+   name:row.querySelector('[data-habit-name]').value,
+   dose:row.querySelector('[data-habit-dose]').value,
+   when:row.querySelector('[data-habit-when]').value
+  }));
+  const list=privateMedItems(values,{allowEmpty:true});
+  if(!confirm(list.length?'¿Guardar esta lista para los días nuevos? Los registros anteriores se conservan.':'¿Guardar la lista vacía para los días nuevos? Los registros anteriores se conservan.'))return;
+  localStorage.setItem(PRIVATE_TEMPLATE_KEY,JSON.stringify(list));
+  habitClose('Lista guardada en este dispositivo para los días nuevos.');
+ }catch(err){habitStatus.textContent='No se guardó la lista: '+err.message;}
+};
 $('myriTemplateImport').addEventListener('change',async e=>{
  const f=e.target.files?.[0];
  if(!f)return;
@@ -552,7 +722,9 @@ $('myriTemplateImport').addEventListener('change',async e=>{
   const parsed=JSON.parse(await f.text());
   if(parsed.format!=='registro-myri-lista-local-v1')throw Error('Elige el JSON de la lista habitual, no el respaldo de los días.');
   const list=privateMedItems(parsed.medications);
+  if(!habitForm.hidden&&!confirm('¿Descartar lo que estabas editando y cargar la lista de este archivo?'))return;
   localStorage.setItem(PRIVATE_TEMPLATE_KEY,JSON.stringify(list));
+  if(!habitForm.hidden)habitClose('Se cerró la edición para cargar la lista del archivo.');
   const isToday=activeDate===today();
   const hasUsual=medications.some(m=>!m.extra&&String(m.id||'').startsWith('usual-'));
   if(isToday&&!hasUsual){
@@ -751,7 +923,7 @@ function persistRecord(showMessage=false,allowEmptySymptomRemoval=false){
 }
 function setSaveStatus(msg){const el=$('autosaveStatus');if(el)el.textContent=msg}
 let autosaveTimer;
-function scheduleAutosave(){clearTimeout(autosaveTimer);setSaveStatus('Guardando…');autosaveTimer=setTimeout(()=>persistRecord(false),450)}
+function scheduleAutosave(){clearTimeout(autosaveTimer);setSaveStatus('Guardando…');autosaveTimer=setTimeout(()=>{if(persistRecord(false))autosaveTimer=null},450)}
 function save(){if(persistRecord(false))setSaveStatus('Día guardado correctamente · '+new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}));}
 $('save').onclick=save;
 // Cambiar de fecha guarda primero el día que se estaba editando y luego abre
@@ -789,14 +961,150 @@ $('newDay').onclick=()=>{
 document.addEventListener('input',event=>{if(!event.target.closest('#quickLog'))scheduleAutosave();});
 // Guardado al cerrar desactivado temporalmente por seguridad.
 
-function renderHistory(){let a=all(),keys=Object.keys(a).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>`<div class="dayitem"><div><strong>${k}</strong><div class="hint">${(a[k].entries||[]).length} registros por hora · ${(a[k].vitals||[]).length} mediciones</div></div><div class="inline"><button class="btn secondary" onclick="loadDay('${k}')">Abrir</button><button class="btn danger" onclick="deleteDay('${k}')">Borrar</button></div></div>`).join(''):'<p class="hint">Todavía no hay días guardados.</p>'}
-window.loadDay=k=>{clearTimeout(autosaveTimer);activeDate=k;clearForm(all()[k]);$('date').value=k;document.querySelector('[data-tab="dia"]').click();window.scrollTo(0,0);setSaveStatus('Registro recuperado · '+k)};
+
+const myriHistoryForm=$('myriHistorySearch');
+const myriHistoryResults=$('myriHistoryResults');
+const myriHistoryLabels={med:'Medicamento',sym:'Síntoma',vital:'Signos vitales',note:'Nota o evento',routine:'Registro'};
+const myriHistoryDateKey=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+function myriHistoryValidDate(value){
+ if(!myriHistoryDateKey.test(value))return false;
+ const date=new Date(value+'T12:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+const myriHistoryClock=/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+const myriHistoryPrettyDate=new Intl.DateTimeFormat('es-MX',{dateStyle:'long'});
+let myriHistoryTimer=null,myriHistoryLimit=40;
+function myriHistoryText(v){return typeof v==='string'||typeof v==='number'?String(v).trim():'';}
+function myriHistoryNorm(v){return myriHistoryText(v).normalize('NFD').replace(/[̀-ͯ]/g,'').toLocaleLowerCase('es-MX').replace(/\s+/g,' ');}
+function myriHistoryList(v){return Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];}
+function myriHistoryEntries(r){
+ const out=[];
+ function add(kind,detail,time='',label=myriHistoryLabels[kind]){
+  const text=Array.isArray(detail)?detail.map(myriHistoryText).filter(Boolean).join(' · '):myriHistoryText(detail);
+  if(!text)return;
+  const hour=myriHistoryText(time);
+  out.push({kind,label,text,hour:myriHistoryClock.test(hour)?hour:''});
+ }
+ for(const m of myriHistoryList(r.medications)){
+  // Ignore the unchecked habitual placeholders auto-filled on every new day.
+  if(myriHistoryText(m.name)&&(m.taken===true||m.extra===true))
+   add('med',[m.name,m.dose,m.taken===true?'Tomado':'Sin marcar'],m.time);
+ }
+ for(const z of myriHistoryList(r.symptoms))
+  if(myriHistoryText(z.name)||myriHistoryText(z.notes))
+   add('sym',[z.name,z.intensity==null||z.intensity===''?'':z.intensity+'/10',z.notes],z.time);
+ for(const e of myriHistoryList(r.entries)){
+  const kind=myriHistoryNorm(e.kind);
+  add(kind==='medicamento'?'med':kind==='sintoma'?'sym':'routine',e.detail,e.time,myriHistoryText(e.kind)||'Registro por hora');
+ }
+ for(const v of myriHistoryList(r.vitals))add('vital',[
+  myriHistoryText(v.bp)?'Presión arterial: '+v.bp:'',
+  myriHistoryText(v.hr)?'Frecuencia cardiaca: '+v.hr:'',v.note
+ ],v.time);
+ add('sym',r.nightSymptoms,'','Síntomas de la noche');
+ add('sym',r.physical,r.eventTime,'Malestar físico');
+ add('note',r.daynote,'','Nota del día');
+ add('note',[r.trigger,r.eventNotes,r.helped],r.eventTime,'Evento o malestar');
+ for(const z of myriHistoryList(r.specials))add('note',[z.activity,z.feeling,z.notes],z.time,'Actividad o evento');
+ for(const z of myriHistoryList(r.exercises)){
+  add('sym',z.symptoms,z.time,'Síntoma durante actividad física');
+  add('routine',[z.activity,z.notes],z.time,'Actividad física');
+ }
+ return out;
+}
+function myriHistoryElement(tag,text,cls=''){
+ const el=document.createElement(tag);
+ if(cls)el.className=cls;
+ if(text!=null)el.textContent=text;
+ return el;
+}
+function renderMyriHistorySearch(){
+ const query=myriHistoryNorm($('myriHistoryQuery').value).split(' ').filter(Boolean);
+ const kind=$('myriHistoryKind').value,from=$('myriHistoryFrom').value,to=$('myriHistoryTo').value;
+ const status=$('myriHistoryState'),more=$('myriHistoryMore');
+ const focusDate=myriHistoryResults.contains(document.activeElement)?document.activeElement.dataset.historyDay:'';
+ more.hidden=true;
+ if(!query.length&&!kind&&!from&&!to){
+  status.textContent='Escribe una palabra o usa los filtros. La búsqueda se hace solo en los días guardados en este dispositivo.';
+  myriHistoryResults.replaceChildren();return;
+ }
+ if(from&&to&&from>to){
+  status.textContent='La fecha «Desde» no puede ser posterior a «Hasta».';
+  myriHistoryResults.replaceChildren();return;
+ }
+ const records=all(),days=Object.keys(records||{}).filter(myriHistoryValidDate).sort().reverse();
+ const fragment=document.createDocumentFragment();
+ let count=0,shown=0,matchingDays=0,focusNext=null;
+ for(const day of days){
+  if((from&&day<from)||(to&&day>to)||!records[day]||typeof records[day]!=='object')continue;
+  const matches=myriHistoryEntries(records[day]).filter(m=>
+   (!kind||m.kind===kind)&&query.every(word=>myriHistoryNorm(day+' '+m.label+' '+m.text).includes(word))
+  ).sort((a,b)=>(a.hour||'99:99').localeCompare(b.hour||'99:99'));
+  if(!matches.length)continue;
+  matchingDays++;count+=matches.length;
+  if(shown>=myriHistoryLimit)continue;
+  const section=myriHistoryElement('section',null,'myri-history-day');
+  const title=myriHistoryElement('h3',myriHistoryPrettyDate.format(new Date(day+'T12:00:00')));
+  const heading=myriHistoryElement('div',null,'myri-history-head');
+  const button=myriHistoryElement('button','Ver día','btn secondary');
+  button.type='button';button.dataset.historyDay=day;
+  button.setAttribute('aria-label','Ver día: '+title.textContent);
+  if(day===focusDate)focusNext=button;
+  heading.append(title,button);
+  const list=myriHistoryElement('ul',null,'myri-history-matches');
+  for(const row of matches.slice(0,myriHistoryLimit-shown)){
+   const li=myriHistoryElement('li',null,'myri-history-match');
+   li.append(myriHistoryElement('strong',[row.hour,row.label].filter(Boolean).join(' · ')+': '),myriHistoryElement('span',row.text));
+   list.append(li);shown++;
+  }
+  section.append(heading,list);fragment.append(section);
+ }
+ myriHistoryResults.replaceChildren(fragment);
+ if(focusNext)focusNext.focus({preventScroll:true});
+ status.textContent=count?count+' '+(count===1?'resultado':'resultados')+' en '+matchingDays+' '+(matchingDays===1?'día':'días')+
+  (shown<count?' · Se muestran '+shown+'.':'.'):'No hay coincidencias en los días guardados con esos filtros.';
+ more.hidden=shown>=count;
+}
+function updateMyriHistorySearch(){
+ clearTimeout(myriHistoryTimer);myriHistoryLimit=40;
+ myriHistoryTimer=setTimeout(renderMyriHistorySearch,120);
+}
+myriHistoryForm.addEventListener('input',e=>{e.stopPropagation();updateMyriHistorySearch()});
+myriHistoryForm.addEventListener('change',updateMyriHistorySearch);
+myriHistoryForm.addEventListener('submit',e=>{e.preventDefault();clearTimeout(myriHistoryTimer);myriHistoryLimit=40;renderMyriHistorySearch()});
+myriHistoryForm.addEventListener('reset',()=>{clearTimeout(myriHistoryTimer);myriHistoryLimit=40;queueMicrotask(renderMyriHistorySearch)});
+$('myriHistoryMore').addEventListener('click',e=>{
+ myriHistoryLimit+=40;renderMyriHistorySearch();
+ if(e.target.hidden)Array.from(myriHistoryResults.querySelectorAll('button')).at(-1)?.focus({preventScroll:true});
+});
+myriHistoryResults.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-history-day]');
+ if(!b||!myriHistoryValidDate(b.dataset.historyDay))return;
+ if(window.loadDay(b.dataset.historyDay)===false)$('myriHistoryState').textContent='No se pudo abrir el día. Revisa el guardado del día que estabas editando e inténtalo de nuevo.';
+});
+
+function renderHistory(){if($('historial').classList.contains('active'))renderMyriHistorySearch();let a=all()||{},keys=Object.keys(a).filter(k=>myriHistoryValidDate(k)&&a[k]&&typeof a[k]==='object').sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>`<div class="dayitem"><div><strong>${k}</strong><div class="hint">${(a[k].entries||[]).length} registros por hora · ${(a[k].vitals||[]).length} mediciones</div></div><div class="inline"><button class="btn secondary" onclick="loadDay('${k}')">Abrir</button><button class="btn danger" onclick="deleteDay('${k}')">Borrar</button></div></div>`).join(''):'<p class="hint">Todavía no hay días guardados.</p>'}
+window.loadDay=k=>{
+ if(!myriHistoryValidDate(k)||!all()?.[k])return false;
+ if(activeDate!==k){
+  if(autosaveTimer){
+   clearTimeout(autosaveTimer);
+   if(!persistRecord(false))return false;
+   autosaveTimer=null;
+  }
+  activeDate=k;clearForm(all()[k]);$('date').value=k;
+  setSaveStatus('Registro recuperado · '+k);
+ }
+ document.querySelector('[data-tab="dia"]').click();window.scrollTo(0,0);
+ $('date').focus({preventScroll:true});
+ return true;
+};
 window.deleteDay=k=>{if(confirm('¿Borrar el registro del '+k+'?')){let a=all();delete a[k];localStorage.setItem('myriRecords',JSON.stringify(a));renderHistory()}};
 $('exportJson').onclick=()=>download('registro_myri_respaldo.json',JSON.stringify(all(),null,2),'application/json');
 function download(name,data,type){let blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 $('exportCsv').onclick=()=>{let rows=[['Fecha','Hora','Tipo','Detalle','PA','FC','Momento','Tristeza','Ansiedad','Sueño acostarse','Sueño inicio','Despertar','Notas']];Object.values(all()).forEach(d=>{let base=[d.date];if(d.entries?.length)d.entries.forEach(e=>rows.push([...base,e.time,e.kind,e.detail,'','','','','',d.bed,d.sleep,d.wake,d.daynote]));else rows.push([...base,'','','','','','','','',d.bed,d.sleep,d.wake,d.daynote]);(Array.isArray(d.symptoms)?d.symptoms:[]).forEach(s=>rows.push([d.date,s.time||'','Síntoma',[s.name,s.intensity==null||s.intensity===''?'':s.intensity+'/10',s.notes].filter(Boolean).join(' · '),'','','','','','','','',d.daynote]));(d.medications||[]).forEach(m=>rows.push([d.date,m.time||'',m.extra?'Medicamento extra':'Medicamento habitual',`${m.name} · ${m.dose} · ${m.taken?'Tomado':'Sin marcar'}`,'','',m.when,'','','','','','']));});let csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');download('registro_myri.csv','\ufeff'+csv,'text/csv;charset=utf-8')};
 $('print').onclick=()=>{document.body.classList.remove('print-weekly');window.print()};
-$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object')throw 0;localStorage.setItem('myriRecords',JSON.stringify({...all(),...obj}));renderHistory();renderEvolution();alert('Respaldo restaurado.')}catch{alert('No se pudo leer ese respaldo.')}e.target.value=''};
+$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object')throw 0;const next={...all(),...obj};localStorage.setItem('myriRecords',JSON.stringify(next));clearTimeout(autosaveTimer);autosaveTimer=null;clearForm(next[activeDate]||{date:activeDate});renderHistory();renderEvolution();alert('Respaldo restaurado.')}catch{alert('No se pudo leer ese respaldo.')}e.target.value=''};
 
 
 function weekDays(){
@@ -1139,6 +1447,138 @@ if(savedToday)clearForm(savedToday); else clearForm({date:activeDate});
 renderHistory();
 setSaveStatus(savedToday?'Registro de hoy recuperado · autoguardado activado':'Día de hoy listo · autoguardado activado · solo en este dispositivo');
 if(myriSyncEnabled())myriSyncSoon();
+</script>
+
+<script>
+(()=>{
+ const dateField=document.getElementById('myriTimelineDate');
+ const todayButton=document.getElementById('myriTimelineToday');
+ const content=document.getElementById('myriTimelineContent');
+ const status=document.getElementById('myriTimelineStatus');
+ const tab=document.querySelector('button[data-tab="cronologia"]');
+ const fromDayButton=document.getElementById('myriTimelineFromDay');
+ const dayLabel=new Intl.DateTimeFormat('es-MX',{dateStyle:'long'});
+ const asList=v=>Array.isArray(v)?v:[];
+ const clean=v=>typeof v==='string'||typeof v==='number'?String(v).trim():'';
+ const norm=v=>clean(v).toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+ const clock=v=>{
+  const m=/^(\d{1,2}):([0-5]\d)$/.exec(clean(v));
+  if(!m||Number(m[1])>23)return '';
+  return m[1].padStart(2,'0')+':'+m[2];
+ };
+ const intensity=v=>{
+  if(v==null||clean(v)==='')return '';
+  const n=Number(v);
+  return Number.isFinite(n)&&n>=0&&n<=10?'Intensidad: '+n+'/10':'';
+ };
+ const append=(root,tag,cls,value)=>{
+  const element=document.createElement(tag);
+  if(cls)element.className=cls;
+  if(value)element.textContent=value;
+  root.appendChild(element);
+  return element;
+ };
+ const dateText=v=>{
+  const d=new Date(v+'T12:00:00');
+  return Number.isNaN(d.getTime())?v:dayLabel.format(d);
+ };
+ const typeLabels={medicamento:'Medicamento',sintoma:'Síntoma',signo:'Signos vitales'};
+ let followsToday=true;
+ function readTimeline(record){
+  const rows=[];
+  const add=(kind,title,sourceTime,details=[])=>{
+   const key=clean(title),at=clock(sourceTime);
+   if(!key)return;
+   const extra=clean(sourceTime)&&!at?['Hora anotada: '+clean(sourceTime)]:[];
+   rows.push({kind,title:key,at,details:[...details,...extra].filter(Boolean),index:rows.length});
+  };
+  const recordedTaken=asList(record.medications).filter(m=>m&&[true,1,'true'].includes(m.taken)&&clean(m.name));
+  for(const m of recordedTaken)add('medicamento',m.name,m.time,[clean(m.dose),clean(m.when),'Toma marcada']);
+  for(const item of asList(record.entries)){
+   if(!item||norm(item.kind)!=='medicamento'||!clean(item.detail))continue;
+   const label=norm(item.detail),at=clock(item.time);
+   const duplicate=recordedTaken.some(m=>{
+    const name=norm(m.name),dose=norm(m.dose);
+    return (label===name||(dose&&[name+' '+dose,name+' · '+dose,name+' ('+dose+')'].includes(label)))&&at===clock(m.time);
+   });
+   if(!duplicate)add('medicamento',item.detail,item.time,['Registro por hora · toma no confirmada']);
+  }
+  for(const s of asList(record.symptoms)){
+   if(s)add('sintoma',s.name,s.time,[intensity(s.intensity),clean(s.notes)]);
+  }
+  const addLegacy=(title,at,context,strength='')=>{
+   const k=norm(title),t=clock(at);
+   if(!k||rows.some(r=>r.kind==='sintoma'&&norm(r.title)===k&&r.at===t))return;
+   add('sintoma',title,at,[context,strength]);
+  };
+  for(const item of asList(record.entries)){
+   if(item&&norm(item.kind)==='sintoma')addLegacy(item.detail,item.time,'Registro por hora');
+  }
+  addLegacy(record.physical,record.eventTime,'Evento o malestar',Number(record.intensity)>0?intensity(record.intensity):'');
+  addLegacy(record.nightSymptoms,'','Al final del día');
+  for(const x of asList(record.exercises))if(x)addLegacy(x.symptoms,x.time,'Actividad física');
+  for(const v of asList(record.vitals)){
+   if(!v)continue;
+   const bp=clean(v.bp),hr=clean(v.hr),note=clean(v.note);
+   if(!bp&&!hr&&!note)continue;
+   add('signo',bp||hr?'Medición registrada':'Nota de signos vitales',v.time,[
+    bp?'Presión arterial: '+bp:'',
+    hr?'Frecuencia cardiaca: '+hr:'',
+    clean(v.when), note
+   ]);
+  }
+  return rows;
+ }
+ function group(rows,title,id){
+  if(!rows.length)return;
+  const section=append(content,'section','myri-timeline-group');
+  const head=append(section,'h3','',title);
+  head.id=id;
+  section.setAttribute('aria-labelledby',id);
+  const list=append(section,'ol','myri-timeline-items');
+  for(const row of rows){
+   const li=append(list,'li','myri-timeline-item myri-timeline-'+row.kind);
+   if(row.at){
+    const t=append(li,'time','myri-timeline-time',row.at);
+    t.dateTime=row.at;
+   }else append(li,'span','myri-timeline-time','Sin hora');
+   const text=append(li,'div');
+   append(text,'span','myri-timeline-type',typeLabels[row.kind]);
+   append(text,'strong','myri-timeline-title',row.title);
+   for(const detail of row.details)append(text,'p','hint',detail);
+  }
+ }
+ function render(){
+  if(followsToday||!dateField.value)dateField.value=today();
+  const day=dateField.value;
+  const records=all();
+  const record=records&&Object.hasOwn(records,day)?records[day]:null;
+  content.replaceChildren();
+  const rows=record&&typeof record==='object'?readTimeline(record):[];
+  const label=dateText(day);
+  if(!rows.length){
+   status.textContent=record?'No hay tomas, síntomas ni signos vitales registrados el '+label+'.':'No hay un registro guardado para el '+label+'.';
+   return;
+  }
+  status.textContent=rows.length===1?'1 registro el '+label+'.':rows.length+' registros el '+label+'.';
+  group(rows.filter(x=>x.at).sort((a,b)=>a.at.localeCompare(b.at)||a.index-b.index),'Por hora','myriTimelineByTime');
+  group(rows.filter(x=>!x.at),'Sin hora exacta','myriTimelineUntimed');
+ }
+ dateField.value=today();
+ dateField.addEventListener('input',event=>event.stopPropagation());
+ dateField.addEventListener('change',event=>{event.stopPropagation();followsToday=!dateField.value||dateField.value===today();render()});
+ todayButton.addEventListener('click',()=>{followsToday=true;render()});
+ tab.addEventListener('click',render);
+ fromDayButton?.addEventListener('click',()=>{
+  const day=document.getElementById('date')?.value||today();
+  followsToday=day===today();
+  dateField.value=day;
+  tab.click();
+  document.getElementById('myriTimelineTitle').scrollIntoView({block:'start'});
+ });
+ window.addEventListener('storage',e=>{if(e.key==='myriRecords'&&document.getElementById('cronologia').classList.contains('active'))render()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.getElementById('cronologia').classList.contains('active'))render()});
+})();
 </script>
 <script>if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}</script>
 
