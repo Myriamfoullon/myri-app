@@ -92,6 +92,35 @@ small,.hint{color:var(--muted);font-size:12px}
 .report-food-entry{padding:7px 0;border-top:1px solid #edf1ef;break-inside:avoid-page;page-break-inside:avoid;font-size:12px}
 .report-food-entry strong{display:block;color:#315b67;margin-bottom:3px}
 .report-food-detail{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+
+.report-day{border:1px solid #dce6e4;border-radius:9px;margin:8px 0;padding:8px 10px}
+.report-day h3{font-size:13px;color:#315b67;margin:0 0 4px}
+.report-day .report-note{margin:5px 0}
+.report-list{margin:3px 0 0;padding-left:19px}
+.report-list li{margin:4px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.report-list-meta{color:#4b646a;font-size:11px}
+@media print{
+ body.print-weekly #weeklyReport{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body.print-weekly #weeklyReport .report-section{break-inside:auto}
+ body.print-weekly #weeklyReport h2,body.print-weekly #weeklyReport h3{break-after:avoid-page}
+ body.print-weekly #weeklyReport .chart-wrap,body.print-weekly #weeklyReport .metric,
+ body.print-weekly #weeklyReport .report-table tr,body.print-weekly #weeklyReport .report-list li{break-inside:avoid-page}
+ body.print-weekly #weeklyReport .report-table thead{display:table-header-group}
+ body.print-weekly #weeklyReport .report-table th,body.print-weekly #weeklyReport .report-table td{overflow-wrap:anywhere}
+ body.print-weekly #weeklyReport .report-day{break-inside:auto}
+}
+
+
+/* Compact daily entry controls, separate from the printable report. */
+.quick-card .quick-date {margin:0 0 12px; color:var(--muted)}
+.quick-card .quick-choice {display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px}
+.quick-card details {border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:8px}
+.quick-card summary {cursor:pointer; font-weight:650; padding:6px 0}
+.quick-card form {margin-top:10px}
+.quick-card .quick-symptom-actions {display:flex; gap:6px; flex-wrap:wrap}
+.quick-card .quick-symptom-detail {white-space:pre-wrap; overflow-wrap:anywhere}
+.quick-card #quickFeedback {min-height:1.4em; margin-bottom:0}
+
 </style>
 </head>
 <body>
@@ -109,10 +138,51 @@ small,.hint{color:var(--muted);font-size:12px}
 <div class="field"><label for="daynote">Nota breve del día (opcional)</label><input id="daynote" placeholder="Ej. día de trabajo, descanso…"></div>
 </div>
 </div>
-<div class="card">
+
+<div class="card quick-card noprint" id="quickLog">
+  <h2>Registro rápido</h2>
+  <p class="quick-date">Se guardará en el día <strong id="quickDate"></strong>.</p>
+  <div class="quick-choice">
+    <button id="quickOpenMed" type="button" class="btn secondary" aria-controls="quickMedicineDetails">＋ Toma</button>
+    <button id="quickOpenSym" type="button" class="btn secondary" aria-controls="quickSymptomDetails">＋ Síntoma</button>
+  </div>
+  <details id="quickMedicineDetails">
+    <summary>Registrar una toma</summary>
+    <p class="hint">Elige una toma que ya ocurrió. No se marca ninguna dosis automáticamente.</p>
+    <form id="quickMedicineForm">
+      <div class="grid">
+        <div class="field"><label for="quickMedication">Medicamento sin marcar</label><select id="quickMedication" required></select></div>
+        <div class="field"><label for="quickMedTime">Hora real (opcional)</label><input id="quickMedTime" type="time"></div>
+      </div>
+      <div class="btnrow"><button id="quickSaveMedicine" type="submit" class="btn">Registrar toma</button><a href="#medicationChecklist">Ver lista completa o agregar extra</a></div>
+    </form>
+  </details>
+  <details id="quickSymptomDetails">
+    <summary>Registrar un síntoma</summary>
+    <form id="quickSymptomForm">
+      <div class="grid">
+        <div class="field"><label for="quickSymName">Síntoma</label><input id="quickSymName" required maxlength="120" placeholder="Ej. dolor de cabeza"></div>
+        <div class="field"><label for="quickSymTime">Hora (opcional)</label><input id="quickSymTime" type="time"></div>
+        <div class="field"><label for="quickSymIntensity">Intensidad (0 a 10, opcional)</label><input id="quickSymIntensity" type="number" min="0" max="10" step="1" inputmode="numeric"></div>
+        <div class="field"><label for="quickSymNotes">Nota (opcional)</label><textarea id="quickSymNotes" rows="2" maxlength="2000"></textarea></div>
+      </div>
+      <div class="btnrow"><button id="quickSaveSymptom" type="submit" class="btn">Guardar síntoma</button><button id="quickCancelSymptom" type="button" class="btn secondary" hidden>Cancelar edición</button></div>
+    </form>
+    <div id="quickSymptomList" aria-label="Síntomas registrados para este día"></div>
+  </details>
+  <p id="quickFeedback" role="status" aria-live="polite"></p>
+</div>
+
+<div class="card" id="medicationChecklist">
 <h2>Medicamentos habituales</h2>
 <p class="hint">La lista aparece todos los días. Marca únicamente las dosis que hayas tomado y registra la hora real. Las casillas comienzan desmarcadas; no se registra ninguna toma por defecto.</p>
 <div id="medications"></div>
+<details class="noprint" style="margin-top:12px">
+ <summary>Lista habitual privada</summary>
+ <p class="hint">Myri usa la lista más reciente guardada en este dispositivo. Si es un dispositivo nuevo o no aparece tu lista, puedes cargar el archivo privado. Esta lista no marca tomas automáticamente.</p>
+ <div class="field"><label for="myriTemplateImport">Cargar lista habitual desde JSON</label><input id="myriTemplateImport" type="file"></div>
+ <p id="myriTemplateStatus" class="hint" role="status"></p>
+</details>
 <h3>Agregar medicamento extra</h3>
 <div class="grid">
 <div class="field"><label for="extraMedName">Medicamento</label><input id="extraMedName" placeholder="Nombre"></div>
@@ -239,7 +309,7 @@ small,.hint{color:var(--muted);font-size:12px}
 </div>
 </section>
 </main>
-<div id="weeklyReport" aria-hidden="true"></div>
+<div id="weeklyReport"></div>
 <div class="stickySave noprint"><button class="btn" id="save">Guardar ahora</button></div>
 <div id="myriCloudPanel" style="max-width:850px;margin:20px auto;padding:20px;background:white;border:1px solid #dce6e4;border-radius:14px;">
   <h2 style="color:#315b67;margin-top:0;">Mi cuenta Myri</h2>
@@ -259,10 +329,16 @@ small,.hint{color:var(--muted);font-size:12px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const supabaseClient = window.supabase.createClient(
-  window.MYRI_CONFIG.supabaseUrl,
-  window.MYRI_CONFIG.supabaseAnonKey
-);
+let supabaseClient=null;
+try {
+ if(window.supabase?.createClient&&window.MYRI_CONFIG?.supabaseUrl&&window.MYRI_CONFIG?.supabaseAnonKey){
+  supabaseClient=window.supabase.createClient(window.MYRI_CONFIG.supabaseUrl,window.MYRI_CONFIG.supabaseAnonKey);
+ }
+} catch { /* Un problema de conexión no debe impedir el registro local. */ }
+if(!supabaseClient){
+ for(const id of ['myriLoginBtn','myriLogoutBtn','myriMasterBtn','myriJoinBtn','myriSyncNowBtn'])$(id).disabled=true;
+ $('myriAuthStatus').textContent='Nube no disponible en esta copia o sin conexión. Puedes seguir registrando aquí.';
+}
 async function myriLogin(){
   const email=$('myriEmail').value.trim();
   const password=$('myriPassword').value;
@@ -295,7 +371,7 @@ const SYNC_ON_KEY='myriSyncEnabledV1';
 const SYNC_BACKUP_KEY='myriSyncSafetyCopiesV1';
 let myriSyncBusy=false;
 let myriSyncTimer=null;
-const myriSyncEnabled=()=>localStorage.getItem(SYNC_ON_KEY)==='yes';
+const myriSyncEnabled=()=>Boolean(supabaseClient)&&localStorage.getItem(SYNC_ON_KEY)==='yes';
 const myriHash=v=>JSON.stringify(v??null);
 function myriBaseline(){try{return JSON.parse(localStorage.getItem(SYNC_BASE_KEY)||'{}')}catch{return {}}}
 function myriStatus(message){$('myriAuthStatus').textContent=message;}
@@ -308,7 +384,7 @@ function myriKeepSafetyCopy(label){
   }catch(e){/* El archivo JSON descargado sigue siendo el respaldo principal. */}
   download('myri_respaldo_antes_de_sincronizar_'+new Date().toISOString().slice(0,10)+'.json',raw,'application/json');
 }
-function myriRecordMeaningful(x){return Boolean(x&&((x.entries||[]).some(e=>String(e.detail||'').trim())||(x.medications||[]).some(m=>m.taken)||(x.vitals||[]).some(v=>String(v.bp||v.hr||v.note||'').trim())||['daynote','nightSymptoms','bed','sleep','wake','eventNotes'].some(k=>String(x[k]||'').trim())))}
+function myriRecordMeaningful(x){return Boolean(x&&(hasQuickSymptoms(x)||(x.entries||[]).some(e=>String(e.detail||'').trim())||(x.medications||[]).some(m=>m.taken)||(x.vitals||[]).some(v=>String(v.bp||v.hr||v.note||'').trim())||['daynote','nightSymptoms','bed','sleep','wake','eventNotes'].some(k=>String(x[k]||'').trim())))}
 async function myriCloudUser(){
   const {data,error}=await supabaseClient.auth.getUser();
   if(error||!data?.user){myriStatus('Primero inicia sesión en Mi cuenta Myri.');return null}
@@ -437,28 +513,61 @@ $('myriSyncNowBtn').addEventListener('click',myriSync);
 window.addEventListener('online',myriSyncSoon);
 window.addEventListener('focus',myriSyncSoon);
 myriSyncTimer=setInterval(()=>{if(document.visibilityState==='visible')myriSync()},15000);
-supabaseClient.auth.onAuthStateChange((event,session)=>{
+supabaseClient?.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_IN'&&myriSyncEnabled())myriSyncSoon();
 });
 const fields=['date','daynote','fluidTotal','nightSymptoms','bed','sleep','wake','nap','naptime','eventTime','trigger','intensity','physical','helped','eventNotes'];
 let specials=[],exercises=[];
 let entries=[],vitals=[],medications=[],moods=[{when:'Mañana',time:'',sad:0,anxiety:0},{when:'Noche',time:'',sad:0,anxiety:0}];
-const usualMedications=[
- {name:'Levotiroxina',dose:'75 mcg',when:'Mañana'},
- {name:'Rexulti',dose:'1.5 mg',when:'Mañana'},
- {name:'Brintellix',dose:'10 mg',when:'Mañana'},
- {name:'Vitamina D',dose:'5000 U',when:'Mañana'},
- {name:'Telmisartán',dose:'40 mg',when:'Mañana'},
- {name:'Amlodipino',dose:'10 mg',when:'Mañana'},
- {name:'Propranolol',dose:'10 mg',when:'Mañana'},
- {name:'Brintellix',dose:'10 mg',when:'Tarde'},
- {name:'Propranolol',dose:'10 mg',when:'Tarde'},
- {name:'Propranolol',dose:'10 mg',when:'Noche'}
-];
-function defaultMedications(){return usualMedications.map((m,i)=>({...m,id:'usual-'+i,taken:false,time:'',extra:false}));}
+const PRIVATE_TEMPLATE_KEY='myriMedicationTemplateLocalV1';
+function privateMedItems(items){
+ if(!Array.isArray(items)||!items.length||items.length>100)throw Error('No encontré una lista habitual válida.');
+ return items.map(m=>{
+  const name=String(m?.name??'').trim(),dose=String(m?.dose??'').trim();
+  const when=['Mañana','Tarde','Noche','Otro'].includes(m?.when)?m.when:'Otro';
+  if(!name||name.length>150||dose.length>150)throw Error('La lista contiene un nombre o una dosis no válidos.');
+  return {name,dose,when};
+ });
+}
+function getPrivateTemplate(){
+ try{
+  const raw=localStorage.getItem(PRIVATE_TEMPLATE_KEY);
+  if(raw)return privateMedItems(JSON.parse(raw));
+ }catch{}
+ // Only recover the most recent list already stored on this device.
+ const records=Object.entries(all()).sort(([a],[b])=>b.localeCompare(a));
+ for(const [,record] of records){
+  const list=Array.isArray(record?.medications)?record.medications.filter(m=>!m?.extra&&typeof m?.id==='string'&&m.id.startsWith('usual-')):[];
+  if(list.length){try{return privateMedItems(list)}catch{}}
+ }
+ return [];
+}
+function defaultMedications(){return getPrivateTemplate().map((m,i)=>({...m,id:'usual-'+i,taken:false,time:'',extra:false}));}
+$('myriTemplateImport').addEventListener('change',async e=>{
+ const f=e.target.files?.[0];
+ if(!f)return;
+ const status=$('myriTemplateStatus');
+ try{
+  if(f.size>1024*1024)throw Error('El archivo de lista es demasiado grande.');
+  const parsed=JSON.parse(await f.text());
+  if(parsed.format!=='registro-myri-lista-local-v1')throw Error('Elige el JSON de la lista habitual, no el respaldo de los días.');
+  const list=privateMedItems(parsed.medications);
+  localStorage.setItem(PRIVATE_TEMPLATE_KEY,JSON.stringify(list));
+  const isToday=activeDate===today();
+  const hasUsual=medications.some(m=>!m.extra&&String(m.id||'').startsWith('usual-'));
+  if(isToday&&!hasUsual){
+   medications=[...defaultMedications(),...medications];
+   renderMedications();
+  }
+  status.textContent='Lista guardada en este navegador. Los días ya guardados no se modificaron.';
+ }catch(err){status.textContent='No se cargó la lista: '+err.message}
+ finally{e.target.value=''}
+});
+
 function renderMedications(){
  const order=['Mañana','Tarde','Noche','Otro'];
- $('medications').innerHTML=order.map(slot=>{const list=medications.map((m,i)=>({...m,i})).filter(m=>m.when===slot);if(!list.length)return '';return `<h3>${slot}</h3>`+list.map(m=>`<div class="entry"><div class="inline" style="justify-content:space-between"><strong>${esc(m.name)} · ${esc(m.dose)}</strong>${m.extra?`<button class="btn danger noprint" onclick="removeMedication(${m.i})">Quitar</button>`:''}</div><div class="inline" style="margin-top:9px"><label class="inline" style="gap:7px"><input type="checkbox" style="width:auto" ${m.taken?'checked':''} onchange="medications[${m.i}].taken=this.checked;scheduleAutosave()"> Tomado</label><div class="field" style="flex:1;min-width:130px"><label>Hora real</label><input type="time" value="${esc(m.time||'')}" onchange="medications[${m.i}].time=this.value;scheduleAutosave()"></div></div></div>`).join('')}).join('');
+ $('medications').innerHTML=order.map(slot=>{const list=medications.map((m,i)=>({...m,i})).filter(m=>m.when===slot);if(!list.length)return '';return `<h3>${slot}</h3>`+list.map(m=>`<div class="entry"><div class="inline" style="justify-content:space-between"><strong>${esc(m.name)} · ${esc(m.dose)}</strong>${m.extra?`<button class="btn danger noprint" onclick="removeMedication(${m.i})">Quitar</button>`:''}</div><div class="inline" style="margin-top:9px"><label class="inline" style="gap:7px"><input type="checkbox" style="width:auto" ${m.taken?'checked':''} onchange="medications[${m.i}].taken=this.checked;renderQuickMedicine();scheduleAutosave()"> Tomado</label><div class="field" style="flex:1;min-width:130px"><label>Hora real</label><input type="time" value="${esc(m.time||'')}" onchange="medications[${m.i}].time=this.value;scheduleAutosave()"></div></div></div>`).join('')}).join('');
+ renderQuickMedicine();
 }
 window.removeMedication=i=>{medications.splice(i,1);renderMedications();scheduleAutosave()};
 $('addExtraMed').onclick=()=>{const name=$('extraMedName').value.trim(),dose=$('extraMedDose').value.trim();if(!name){alert('Escribe el nombre del medicamento.');return}medications.push({id:'extra-'+Date.now(),name,dose:dose||'Dosis no especificada',when:$('extraMedWhen').value,time:$('extraMedTime').value,taken:false,extra:true});$('extraMedName').value='';$('extraMedDose').value='';$('extraMedTime').value='';renderMedications();scheduleAutosave()};
@@ -467,6 +576,134 @@ let activeDate=today();
 $('date').value=activeDate;
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderEntries(){ $('entries').innerHTML=entries.map((e,i)=>`<div class="entry"><div class="entrytop"><strong>Registro ${i+1}</strong><button class="btn danger noprint" onclick="removeEntry(${i})">Quitar</button></div><div class="entrygrid"><div class="field"><label>Hora</label><input type="time" value="${esc(e.time)}" onchange="entries[${i}].time=this.value"></div><div class="field"><label>Tipo</label><select onchange="entries[${i}].kind=this.value"><option ${e.kind==='Alimento'?'selected':''}>Alimento</option><option ${e.kind==='Líquido'?'selected':''}>Líquido</option><option ${e.kind==='Medicamento'?'selected':''}>Medicamento</option><option ${e.kind==='Síntoma'?'selected':''}>Síntoma</option><option ${e.kind==='Otro'?'selected':''}>Otro</option></select></div><div class="field" style="grid-column:1/-1"><label>Descripción, cantidad o dosis</label><textarea onchange="entries[${i}].detail=this.value">${esc(e.detail)}</textarea></div></div></div>`).join('');}
+
+let quickSymptoms=[], quickSymptomIndex=-1, quickSymptomsField=false;
+const quickTimeNow=()=>activeDate===today()?new Date().toTimeString().slice(0,5):'';
+const quickFormatDate=value=>{
+  const d=new Date(value+'T12:00:00');
+  return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('es-MX',{dateStyle:'full'}).format(d):String(value||'');
+};
+const hasQuickSymptoms=x=>Array.isArray(x?.symptoms)&&x.symptoms.some(s=>String(s?.name||'').trim());
+function quickSay(message){$('quickFeedback').textContent=message;}
+function renderQuickMedicine(){
+  const pending=medications.map((m,i)=>({m,i})).filter(({m})=>m?.name&&!m.taken);
+  const sel=$('quickMedication'), old=sel.value;
+  sel.replaceChildren(new Option(pending.length?'Elige un medicamento':'No hay tomas pendientes en la lista',''));
+  for(const {m,i} of pending)sel.add(new Option([m.name,m.dose,m.when].filter(Boolean).join(' · '),String(i)));
+  if(pending.some(({i})=>String(i)===old))sel.value=old;
+  sel.disabled=!pending.length;
+  $('quickSaveMedicine').disabled=!pending.length;
+}
+function renderQuickSymptoms(){
+  const html=quickSymptoms.map((s,i)=>{
+    const details=[s.time,s.intensity===''||s.intensity==null?'':String(s.intensity)+'/10'].filter(Boolean).join(' · ');
+    return `<div class="entry"><div class="entrytop"><strong>${esc(s.name)}</strong><div class="quick-symptom-actions"><button type="button" class="btn secondary" data-quick-edit="${i}">Editar</button><button type="button" class="btn danger" data-quick-remove="${i}">Quitar</button></div></div>${details?`<p class="hint">${esc(details)}</p>`:''}${s.notes?`<p class="quick-symptom-detail">${esc(s.notes)}</p>`:''}</div>`;
+  }).join('');
+  $('quickSymptomList').innerHTML=html||'<p class="hint">Aún no hay síntomas en el registro rápido de este día.</p>';
+}
+function resetQuickSymptomForm(){
+  quickSymptomIndex=-1;
+  $('quickSymptomForm').reset();
+  $('quickSymTime').value=quickTimeNow();
+  $('quickSaveSymptom').textContent='Guardar síntoma';
+  $('quickCancelSymptom').hidden=true;
+}
+function resetQuickDay(d){
+  quickSymptomsField=Array.isArray(d?.symptoms);
+  quickSymptoms=quickSymptomsField?d.symptoms.filter(s=>s&&typeof s.name==='string'&&s.name.trim()).map(s=>({...s})):[];
+  $('quickDate').textContent=quickFormatDate(activeDate);
+  $('quickMedicineForm').reset();
+  $('quickMedTime').value=quickTimeNow();
+  quickSay('');
+  renderQuickMedicine();
+  resetQuickSymptomForm();
+  renderQuickSymptoms();
+}
+function quickPersist(allowEmptySymptomRemoval=false){
+  clearTimeout(autosaveTimer);
+  autosaveTimer=null;
+  return persistRecord(false,allowEmptySymptomRemoval);
+}
+$('quickOpenMed').onclick=()=>{
+  const details=$('quickMedicineDetails'), wasOpen=details.open;
+  details.open=true;
+  if(!wasOpen&&!$('quickMedTime').value)$('quickMedTime').value=quickTimeNow();
+  if($('quickMedication').disabled)details.querySelector('summary').focus();else $('quickMedication').focus();
+};
+$('quickOpenSym').onclick=()=>{
+  const details=$('quickSymptomDetails'), wasOpen=details.open;
+  details.open=true;
+  if(!wasOpen&&!$('quickSymTime').value)$('quickSymTime').value=quickTimeNow();
+  $('quickSymName').focus();
+};
+$('quickMedicineForm').onsubmit=event=>{
+  event.preventDefault();
+  const selected=$('quickMedication').value;
+  if(!selected)return;
+  const med=medications[Number(selected)];
+  if(!med||med.taken)return;
+  const prevTime=med.time;
+  med.taken=true;
+  med.time=$('quickMedTime').value;
+  if(!quickPersist()){
+    med.taken=false;med.time=prevTime;
+    quickSay('No se pudo guardar la toma. Tu lista no cambió.');
+    return;
+  }
+  renderMedications();
+  $('quickMedication').value='';
+  $('quickMedTime').value=quickTimeNow();
+  quickSay('Toma guardada en '+quickFormatDate(activeDate)+'.');
+};
+$('quickSymptomForm').onsubmit=event=>{
+  event.preventDefault();
+  const name=$('quickSymName').value.trim();
+  if(!name){$('quickSymName').focus();quickSay('Escribe el nombre del síntoma.');return;}
+  const input=$('quickSymIntensity');
+  if(!input.checkValidity()){input.reportValidity();return;}
+  const s={time:$('quickSymTime').value,name,intensity:input.value===''?null:Number(input.value),notes:$('quickSymNotes').value.trim()};
+  const old=quickSymptoms.slice();
+  if(quickSymptomIndex>=0)quickSymptoms[quickSymptomIndex]=s;else quickSymptoms.push(s);
+  if(!quickPersist()){
+    quickSymptoms=old; quickSay('No se pudo guardar el síntoma. Puedes volver a intentarlo.');
+    return;
+  }
+  quickSymptomsField=true;
+  resetQuickSymptomForm();
+  renderQuickSymptoms();
+  quickSay('Síntoma guardado en '+quickFormatDate(activeDate)+'.');
+  $('quickSymName').focus();
+};
+$('quickCancelSymptom').onclick=()=>{resetQuickSymptomForm();$('quickSymName').focus();};
+$('quickSymptomList').onclick=event=>{
+  const b=event.target.closest('button[data-quick-edit],button[data-quick-remove]');
+  if(!b)return;
+  const i=Number(b.dataset.quickEdit??b.dataset.quickRemove), s=quickSymptoms[i];
+  if(!s)return;
+  if(b.hasAttribute('data-quick-edit')){
+    quickSymptomIndex=i;
+    $('quickSymName').value=s.name;
+    $('quickSymTime').value=s.time||'';
+    $('quickSymIntensity').value=s.intensity??'';
+    $('quickSymNotes').value=s.notes||'';
+    $('quickSaveSymptom').textContent='Guardar cambios';
+    $('quickCancelSymptom').hidden=false;
+    $('quickSymName').focus();
+    return;
+  }
+  if(!confirm('¿Quitar este síntoma del '+activeDate+'?'))return;
+  const old=quickSymptoms.slice();
+  quickSymptoms.splice(i,1);
+  if(!quickPersist(true)){
+    quickSymptoms=old;quickSay('No se pudo quitar el síntoma.');
+    return;
+  }
+  resetQuickSymptomForm();
+  renderQuickSymptoms();
+  quickSay('Síntoma eliminado.');
+  $('quickSymName').focus();
+};
+
 window.removeEntry=i=>{entries.splice(i,1);renderEntries();scheduleAutosave()};
 function addEntry(time=''){entries.push({time,kind:'Alimento',detail:''});renderEntries();}
 $('addEntry').onclick=()=>{addEntry();scheduleAutosave()};$('addCurrent').onclick=()=>{addEntry(new Date().toTimeString().slice(0,5));scheduleAutosave()};
@@ -480,10 +717,10 @@ function renderExercises(){ $('exercises').innerHTML=exercises.map((v,i)=>`<div 
 $('addSpecial').onclick=()=>{specials.push({activity:'',time:'',withWho:'',feeling:'',notes:''});renderSpecials();scheduleAutosave()};
 $('addExercise').onclick=()=>{exercises.push({activity:'',time:'',duration:'',intensity:'',symptoms:'',notes:''});renderExercises();scheduleAutosave()};
 
-function collect(){let d={};fields.forEach(k=>d[k]=$(k).value);d.entries=entries;d.vitals=vitals;d.moods=moods;d.medications=medications;d.specials=specials;d.exercises=exercises;return d}
-function clearForm(d){fields.forEach(k=>$(k).value=d?.[k]??(k==='date'?today():k==='intensity'?'0':''));specials=d?.specials??[];exercises=d?.exercises??[];entries=d?.entries??[];vitals=d?.vitals??[];medications=d?.medications??defaultMedications();moods=d?.moods??[{when:'Mañana',time:'',sad:0,anxiety:0},{when:'Noche',time:'',sad:0,anxiety:0}];$('intensityVal').textContent=$('intensity').value+'/10';renderEntries();renderVitals();renderMedications();renderMoods();renderSpecials();renderExercises();}
+function collect(){let d={};fields.forEach(k=>d[k]=$(k).value);d.entries=entries;d.vitals=vitals;d.moods=moods;d.medications=medications;d.specials=specials;d.exercises=exercises;if(quickSymptomsField||quickSymptoms.length)d.symptoms=quickSymptoms;return d}
+function clearForm(d){fields.forEach(k=>$(k).value=d?.[k]??(k==='date'?today():k==='intensity'?'0':''));specials=d?.specials??[];exercises=d?.exercises??[];entries=d?.entries??[];vitals=d?.vitals??[];medications=d?.medications??defaultMedications();moods=d?.moods??[{when:'Mañana',time:'',sad:0,anxiety:0},{when:'Noche',time:'',sad:0,anxiety:0}];$('intensityVal').textContent=$('intensity').value+'/10';renderEntries();renderVitals();renderMedications();renderMoods();renderSpecials();renderExercises();resetQuickDay(d);}
 function all(){try{return JSON.parse(localStorage.getItem('myriRecords')||'{}')}catch{return {}}}
-function persistRecord(showMessage=false){
+function persistRecord(showMessage=false,allowEmptySymptomRemoval=false){
  if(!activeDate){setSaveStatus('Selecciona una fecha para guardar.');return false}
  try{
   const d=collect();d.date=activeDate;
@@ -493,12 +730,14 @@ function persistRecord(showMessage=false){
    (x.entries||[]).some(e=>String(e.detail||'').trim())||
    (x.medications||[]).some(m=>m.taken)||
    (x.vitals||[]).some(v=>String(v.bp||v.hr||v.note||'').trim())||
+   hasQuickSymptoms(x)||
    (x.specials||[]).some(v=>Object.values(v).some(z=>String(z||'').trim()))||
    (x.exercises||[]).some(v=>Object.values(v).some(z=>String(z||'').trim()))||
    ['daynote','fluidTotal','nightSymptoms','bed','sleep','wake','naptime','eventTime','trigger','physical','helped','eventNotes'].some(k=>String(x[k]||'').trim())||
    (x.moods||[]).some(m=>m.time||Number(m.sad)>0||Number(m.anxiety)>0)
   ));
-  if(meaningful(a[activeDate])&&!meaningful(d)){
+  const onlySymptomsRemoved=allowEmptySymptomRemoval&&hasQuickSymptoms(a[activeDate])&&!hasQuickSymptoms(d)&&!meaningful({...a[activeDate],symptoms:[]});
+  if(meaningful(a[activeDate])&&!meaningful(d)&&!onlySymptomsRemoved){
    setSaveStatus('Guardado detenido para proteger el registro existente.');return false;
   }
   a[activeDate]=d;
@@ -547,7 +786,7 @@ $('newDay').onclick=()=>{
  window.scrollTo(0,0);
 };
 // Escucha cambios en campos normales y también en controles dinámicos de los registros.
-document.addEventListener('input',scheduleAutosave);
+document.addEventListener('input',event=>{if(!event.target.closest('#quickLog'))scheduleAutosave();});
 // Guardado al cerrar desactivado temporalmente por seguridad.
 
 function renderHistory(){let a=all(),keys=Object.keys(a).sort().reverse();$('history').innerHTML=keys.length?keys.map(k=>`<div class="dayitem"><div><strong>${k}</strong><div class="hint">${(a[k].entries||[]).length} registros por hora · ${(a[k].vitals||[]).length} mediciones</div></div><div class="inline"><button class="btn secondary" onclick="loadDay('${k}')">Abrir</button><button class="btn danger" onclick="deleteDay('${k}')">Borrar</button></div></div>`).join(''):'<p class="hint">Todavía no hay días guardados.</p>'}
@@ -555,8 +794,8 @@ window.loadDay=k=>{clearTimeout(autosaveTimer);activeDate=k;clearForm(all()[k]);
 window.deleteDay=k=>{if(confirm('¿Borrar el registro del '+k+'?')){let a=all();delete a[k];localStorage.setItem('myriRecords',JSON.stringify(a));renderHistory()}};
 $('exportJson').onclick=()=>download('registro_myri_respaldo.json',JSON.stringify(all(),null,2),'application/json');
 function download(name,data,type){let blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-$('exportCsv').onclick=()=>{let rows=[['Fecha','Hora','Tipo','Detalle','PA','FC','Momento','Tristeza','Ansiedad','Sueño acostarse','Sueño inicio','Despertar','Notas']];Object.values(all()).forEach(d=>{let base=[d.date];if(d.entries?.length)d.entries.forEach(e=>rows.push([...base,e.time,e.kind,e.detail,'','','','','',d.bed,d.sleep,d.wake,d.daynote]));else rows.push([...base,'','','','','','','','',d.bed,d.sleep,d.wake,d.daynote]);(d.medications||[]).forEach(m=>rows.push([d.date,m.time||'',m.extra?'Medicamento extra':'Medicamento habitual',`${m.name} · ${m.dose} · ${m.taken?'Tomado':'Sin marcar'}`,'','',m.when,'','','','','','']));});let csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');download('registro_myri.csv','\ufeff'+csv,'text/csv;charset=utf-8')};
-$('print').onclick=()=>window.print();
+$('exportCsv').onclick=()=>{let rows=[['Fecha','Hora','Tipo','Detalle','PA','FC','Momento','Tristeza','Ansiedad','Sueño acostarse','Sueño inicio','Despertar','Notas']];Object.values(all()).forEach(d=>{let base=[d.date];if(d.entries?.length)d.entries.forEach(e=>rows.push([...base,e.time,e.kind,e.detail,'','','','','',d.bed,d.sleep,d.wake,d.daynote]));else rows.push([...base,'','','','','','','','',d.bed,d.sleep,d.wake,d.daynote]);(Array.isArray(d.symptoms)?d.symptoms:[]).forEach(s=>rows.push([d.date,s.time||'','Síntoma',[s.name,s.intensity==null||s.intensity===''?'':s.intensity+'/10',s.notes].filter(Boolean).join(' · '),'','','','','','','','',d.daynote]));(d.medications||[]).forEach(m=>rows.push([d.date,m.time||'',m.extra?'Medicamento extra':'Medicamento habitual',`${m.name} · ${m.dose} · ${m.taken?'Tomado':'Sin marcar'}`,'','',m.when,'','','','','','']));});let csv=rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n');download('registro_myri.csv','\ufeff'+csv,'text/csv;charset=utf-8')};
+$('print').onclick=()=>{document.body.classList.remove('print-weekly');window.print()};
 $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object')throw 0;localStorage.setItem('myriRecords',JSON.stringify({...all(),...obj}));renderHistory();renderEvolution();alert('Respaldo restaurado.')}catch{alert('No se pudo leer ese respaldo.')}e.target.value=''};
 
 
@@ -695,7 +934,7 @@ function buildWeeklyReport(days,stats){
   const meal=(d.entries||[]).filter(z=>z.kind==='Alimento').length;
   const liq=(d.entries||[]).filter(z=>z.kind==='Líquido').length;
   const v=(d.vitals||[]).map(z=>`${safe(z.time||z.when)} PA ${safe(z.bp)} / FC ${safe(z.hr)}`).join('<br>')||'—';
-  const note=[d.daynote,d.fluidTotal?`Líquidos: ${d.fluidTotal}`:'',d.nightSymptoms?`Síntomas: ${d.nightSymptoms}`:''].filter(Boolean).map(safe).join('<br>')||'—';
+  const note=[d.daynote,d.fluidTotal?`Líquidos: ${d.fluidTotal}`:''].filter(Boolean).map(safe).join('<br>')||'—';
 
   return `<tr>
    <td>${safe(x.date)}</td>
@@ -724,20 +963,73 @@ function buildWeeklyReport(days,stats){
   </div>`;
  }).join('');
 
+
+ const clean=v=>typeof v==='string'?v.trim():'';
+ const list=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'):[];
+ const norm=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
+ const asTime=v=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(clean(v))?clean(v):'';
+ const timeSort=(x,y)=>(asTime(x.time)||'99:99').localeCompare(asTime(y.time)||'99:99');
+ const intensityText=(v)=>{
+  if(v===null||v===undefined||String(v).trim()==='')return '';
+  const number=Number(v);
+  return Number.isFinite(number)&&number>=0&&number<=10?'Intensidad '+number+'/10':'';
+ };
+ const printDay=(x,rows,empty)=>`<div class="report-day">
+  <h3>${safe(shortDay(x.date))} · ${safe(x.date)}</h3>
+  ${!x.data?'<p class="report-note">Sin registro del día.</p>':rows.length
+    ?`<ul class="report-list">${rows.join('')}</ul>`:`<p class="report-note">${safe(empty)}</p>`}
+ </div>`;
+ const rowText=(label,details,note='')=>`<li><strong>${safe(label)}</strong>${
+  details.length?` <span class="report-list-meta">· ${details.map(safe).join(' · ')}</span>`:''
+ }${note?`<br>${safe(note)}`:''}</li>`;
+
  const medBlocks=days.map(x=>{
+  const medRows=list(x.data?.medications).filter(m=>clean(m.name));
+  const checkList=medRows.slice().sort(timeSort).map(m=>rowText(clean(m.name),[
+   clean(m.dose),asTime(m.time)?'Hora: '+asTime(m.time):'',
+   clean(m.when),m.taken===true?'Tomado':'Sin marcar'
+  ].filter(Boolean)));
+  // Older exports may contain medication text only in hourly entries. Do not
+  // turn these notes into confirmed doses, or count the same text twice.
+  const sameNote=(entry,m)=>{
+   const content=norm(entry.detail),name=norm(m.name),dose=norm(m.dose);
+   const looksSame=content===name||(dose&&(content===name+' '+dose||content===name+' · '+dose||content===name+' ('+dose+')'));
+   return looksSame&&(!asTime(entry.time)||!asTime(m.time)||asTime(entry.time)===asTime(m.time));
+  };
+  const notes=list(x.data?.entries).filter(e=>norm(e.kind)==='medicamento'&&clean(e.detail)&&!medRows.some(m=>sameNote(e,m))).sort(timeSort)
+   .map(e=>rowText(clean(e.detail),[asTime(e.time)?'Hora: '+asTime(e.time):'','Nota del registro por hora; estado no registrado'].filter(Boolean)));
+  return printDay(x,[...checkList,...notes],'Sin medicamentos registrados.');
+ }).join('');
+
+ const symptomBlocks=days.map(x=>{
   const d=x.data;
-  const meds=d?.medications||[];
-  return `<div class="dayitem"><strong>${safe(x.date)}</strong>${
-   meds.length
-   ?meds.map(m=>`<p>${safe(m.name)} · ${safe(m.dose)} · ${safe(m.when||'Horario no especificado')}${showTime(m.time)} · ${m.taken?'Tomado':'Sin marcar'}</p>`).join('')
-   :' <p class="hint">Sin lista de medicamentos</p>'
-  }</div>`;
+  if(!d)return printDay(x,[],'');
+  const rows=[];
+  const add=(name,time,context='',strength='',notes='')=>{
+   if(!clean(name))return;
+   rows.push({name:clean(name),time:asTime(time),context,strength,notes:clean(notes)});
+  };
+  // Keep distinct structured observations, including repeated symptoms at
+  // different times. Suppress older notes only if they duplicate the wording.
+  for(const s of list(d.symptoms))add(s.name,s.time,'',intensityText(s.intensity),s.notes);
+  const addLegacy=(name,time,context,strength='')=>{
+   const key=norm(name),clock=asTime(time);
+   if(!key||rows.some(prior=>(norm(prior.name)===key||norm(prior.notes)===key)&&(!clock||!prior.time||prior.time===clock)))return;
+   add(name,time,context,strength);
+  };
+  for(const e of list(d.entries))if(norm(e.kind)==='sintoma')addLegacy(e.detail,e.time,'Registro por hora');
+  addLegacy(d.physical,d.eventTime,'Evento o malestar',intensityText(d.intensity));
+  addLegacy(d.nightSymptoms,'','Final del día');
+  for(const e of list(d.exercises))addLegacy(e.symptoms,e.time,'Actividad física');
+  return printDay(x,rows.sort(timeSort).map(s=>rowText(s.name,[
+   s.time?'Hora: '+s.time:'',s.context,s.strength
+  ].filter(Boolean),s.notes)),'Sin síntomas registrados.');
  }).join('');
 
  const eventBlocks=days.map(x=>{
   const d=x.data;
   if(!d)return `<p><b>${safe(x.date)}:</b> Sin registro</p>`;
-  const notes=[d.eventTime,d.trigger,d.physical,d.helped,d.eventNotes,d.nightSymptoms,...(d.specials||[]).map(v=>'Actividad especial: '+[v.activity,v.time,v.withWho,v.feeling,v.notes].filter(Boolean).join(' · ')),...(d.exercises||[]).map(v=>'Actividad física: '+[v.activity||v.type,v.time,v.duration,v.intensity,v.symptoms,v.notes].filter(Boolean).join(' · '))].filter(Boolean);
+  const notes=[d.eventTime,d.trigger,d.helped,d.eventNotes,...(d.specials||[]).map(v=>'Actividad especial: '+[v.activity,v.time,v.withWho,v.feeling,v.notes].filter(Boolean).join(' · ')),...(d.exercises||[]).map(v=>'Actividad física: '+[v.activity||v.type,v.time,v.duration,v.intensity,v.notes].filter(Boolean).join(' · '))].filter(Boolean);
   return `<p><b>${safe(x.date)}:</b> ${notes.length?notes.map(safe).join(' · '):'Sin eventos u observaciones registrados'}</p>`;
  }).join('');
 
@@ -803,20 +1095,17 @@ function buildWeeklyReport(days,stats){
  </div>
 
 
-<div class="report-section">
-  <h2>Medicamentos</h2>
-  <p>${stats.meds.length?`<b>${stats.taken} de ${stats.meds.length}</b> dosis marcadas como tomadas en el periodo.`:'No hay datos de medicamentos.'}</p>
-  ${days.filter(x=>x.data).map(x=>{
-    const ms=x.data.medications||[];
-    return `<div class="dayitem">
-      <b>${escSvg(x.date)}</b>
-      ${ms.length
-        ? `<ul class="report-list">${ms.map(m=>`<li><b>${escSvg(m.name||'Medicamento')}</b> (${escSvg(m.dose||'Dosis no indicada')}) · ${m.taken?'Tomado':'Sin marcar'}${m.time?' · '+escSvg(m.time):''}</li>`).join('')}</ul>`
-        : '<p class="report-note">Sin lista de medicamentos.</p>'
-      }
-    </div>`;
-  }).join('')}
-</div>
+ <div class="report-section">
+  <h2>Medicamentos por día</h2>
+  <p class="report-note">“Sin marcar” indica que no se confirmó la toma en la app; no documenta una omisión.</p>
+  ${medBlocks}
+ </div>
+
+ <div class="report-section">
+  <h2>Síntomas por día</h2>
+  <p class="report-note">Un día sin síntomas registrados no confirma que no haya habido síntomas.</p>
+  ${symptomBlocks}
+ </div>
 
  <div class="report-section">
   <h2>Eventos y observaciones</h2>
@@ -829,10 +1118,9 @@ function buildWeeklyReport(days,stats){
 function printWeekly(){
  clearTimeout(autosaveTimer);persistRecord(false);renderEvolution();
  document.body.classList.add('print-weekly');
- const cleanup=()=>{document.body.classList.remove('print-weekly');window.removeEventListener('afterprint',cleanup)};
- window.addEventListener('afterprint',cleanup);
+ // On Android the print preview may open after a short delay.
+ window.addEventListener('afterprint',()=>document.body.classList.remove('print-weekly'),{once:true});
  window.print();
- setTimeout(()=>document.body.classList.remove('print-weekly'),1500);
 }
 
 

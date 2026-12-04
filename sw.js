@@ -1,9 +1,22 @@
-const CACHE='myri-shell-2026-11-17-v2';
-const ASSETS=['./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));self.skipWaiting()});
-self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('myri-shell-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim()});
-self.addEventListener('fetch',event=>{
- if(event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin)return;
- if(event.request.mode==='navigate'){event.respondWith(fetch(event.request).catch(()=>caches.match(event.request)));return;}
- event.respondWith(fetch(event.request).catch(()=>caches.match(event.request)));
+'use strict';
+const ROOT=new URL(self.registration.scope);
+const PREFIX='myri-registro-estatico:'+ROOT.pathname+':';
+const CACHE=PREFIX+'8eb73aa41e90';
+const STATIC=['index.html','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
+self.addEventListener('install',e=>{
+ e.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',e=>{
+ e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url);
+ if(e.request.method!=='GET'||u.origin!==ROOT.origin)return;
+ if(e.request.mode==='navigate'){
+  if(u.pathname!==ROOT.pathname&&u.pathname!==new URL(STATIC[0]).pathname)return;
+  const fallback=()=>caches.open(CACHE).then(cache=>cache.match(STATIC[0]));
+  e.respondWith(fetch(e.request).then(r=>r.ok?r:fallback()).catch(fallback));
+  return;
+ }
+ if(STATIC.includes(u.href)) e.respondWith(caches.open(CACHE).then(cache=>cache.match(e.request)).then(r=>r||fetch(e.request)));
 });
