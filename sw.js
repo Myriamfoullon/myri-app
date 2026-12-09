@@ -1,7 +1,7 @@
 'use strict';
 const ROOT=new URL(self.registration.scope);
 const PREFIX='myri-registro-estatico:'+ROOT.pathname+':';
-const CACHE=PREFIX+'31ff0c75b493';
+const CACHE=PREFIX+'6d03c3133cfe';
 const STATIC=['index.html','manifest.webmanifest','icon-192.png','icon-512.png'].map(p=>new URL(p,ROOT).href);
 self.addEventListener('install',e=>{
  e.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(STATIC)).then(()=>self.skipWaiting()));

@@ -79,6 +79,8 @@ main:has(#cronologia.active) ~ .stickySave{display:none}
 .progress{height:9px;background:#e8efed;border-radius:9px;overflow:hidden;margin-top:6px}
 .progress>span{display:block;height:100%;background:#54818a;border-radius:9px}
 .report-actions{display:flex;gap:8px;flex-wrap:wrap}
+#reportStartField[hidden]{display:none!important}
+#weeklyPdf:disabled{opacity:.55;cursor:not-allowed}
 #weeklyReport{display:none}
 .report-head{border-bottom:3px solid var(--teal);padding-bottom:12px;margin-bottom:16px}
 .report-head h1{font-size:24px;margin:0;color:var(--teal)}
@@ -151,6 +153,20 @@ main:has(#cronologia.active) ~ .stickySave{display:none}
 @media(max-width:480px){.myri-history-search{grid-template-columns:repeat(2,minmax(0,1fr))}
 .myri-history-search>.field:nth-child(-n+2){grid-column:1/-1}}
 
+
+#weeklyReport .report-med-table{width:100%;table-layout:fixed}
+#weeklyReport .report-med-table .report-med-date{font-variant-numeric:tabular-nums}
+#weeklyReport .report-med-table .report-med-alt td{background:#f4f8f7}
+#weeklyReport .report-med-table tbody tr:first-child td{border-top:1px solid #a5bdbc}
+#weeklyReport .report-med-table th,#weeklyReport .report-med-table td{vertical-align:top;overflow-wrap:anywhere}
+#weeklyReport .report-med-status{display:inline-block;padding:1px 4px;border-radius:4px;font-weight:600}
+#weeklyReport .report-med-taken{background:#e3f1e7;color:#214e36}
+#weeklyReport .report-med-unmarked,#weeklyReport .report-med-note{background:#f4eee4;color:#5d4422}
+@media print{
+ body.print-weekly #weeklyReport .report-med-table thead{display:table-header-group}
+ body.print-weekly #weeklyReport .report-med-table tbody{break-inside:auto}
+ body.print-weekly #weeklyReport .report-med-table tr{break-inside:avoid-page}
+}
 </style>
 </head>
 <body>
@@ -311,12 +327,18 @@ main:has(#cronologia.active) ~ .stickySave{display:none}
 <section id="evolucion" class="panel">
 <div class="card">
   <div class="inline" style="justify-content:space-between;align-items:flex-start">
-    <div><h2 style="margin-bottom:4px">Tu semana de un vistazo</h2><p class="hint">Indicadores descriptivos de los días guardados. Los días sin datos aparecen como “Sin registro”.</p></div>
+    <div><h2 style="margin-bottom:4px">Tu periodo de un vistazo</h2><p class="hint">Indicadores descriptivos de los días guardados. Los días sin datos aparecen como “Sin registro”.</p></div>
   </div>
   <div class="week-controls noprint">
-    <div class="field"><label for="weekEnd">Semana que termina el</label><input id="weekEnd" type="date"></div>
-    <button class="btn secondary" id="weekToday" type="button">Ver semana actual</button>
+    <div class="field"><label for="reportMode">Periodo del informe</label><select id="reportMode">
+      <option value="week">Semanal (7 días)</option><option value="month">Mensual (mes calendario)</option>
+      <option value="three">3 días</option><option value="custom">Fechas personalizadas</option>
+    </select></div>
+    <div class="field" id="reportStartField" hidden><label for="reportStart">Desde</label><input id="reportStart" type="date" min="1900-01-01" max="9999-12-31"></div>
+    <div class="field"><label id="reportEndLabel" for="weekEnd">Hasta</label><input id="weekEnd" type="date" min="1900-01-01" max="9999-12-31"></div>
+    <button class="btn secondary" id="weekToday" type="button">Usar hoy</button>
   </div>
+  <p id="reportRangeInfo" class="hint" role="status" aria-live="polite"></p>
   <div id="weeklySummary"><p class="hint">Todavía no hay registros para mostrar.</p></div>
 </div>
 <div class="card">
@@ -348,9 +370,10 @@ main:has(#cronologia.active) ~ .stickySave{display:none}
   <div id="eventSummary"><p class="hint">Aún no hay eventos registrados.</p></div>
 </div>
 <div class="card noprint">
-  <h2>Informe semanal</h2>
-  <p class="hint">Genera un informe imprimible con gráficas, indicadores y el detalle diario de la semana seleccionada. En el cuadro de impresión de Chrome puedes elegir “Guardar como PDF”.</p>
-  <div class="report-actions"><button class="btn" id="weeklyPdf" type="button">Generar PDF semanal</button><button class="btn secondary" id="refreshWeek" type="button">Actualizar resumen</button></div>
+  <h2>Informe PDF</h2>
+  <p class="hint">Usa el periodo elegido arriba. En el cuadro de impresión, elige «Guardar como PDF».</p>
+  <div class="report-actions"><button class="btn" id="weeklyPdf" type="button">Generar PDF</button><button class="btn secondary" id="refreshWeek" type="button">Actualizar resumen</button></div>
+  <p class="hint" id="reportBuild">Versión 2026.12.09.1</p>
 </div>
 </section>
 <section id="historial" class="panel">
@@ -958,7 +981,7 @@ $('newDay').onclick=()=>{
  window.scrollTo(0,0);
 };
 // Escucha cambios en campos normales y también en controles dinámicos de los registros.
-document.addEventListener('input',event=>{if(!event.target.closest('#quickLog'))scheduleAutosave();});
+document.addEventListener('input',event=>{if(!event.target.closest('#quickLog,#evolucion'))scheduleAutosave();});
 // Guardado al cerrar desactivado temporalmente por seguridad.
 
 
@@ -1107,18 +1130,49 @@ $('print').onclick=()=>{document.body.classList.remove('print-weekly');window.pr
 $('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object')throw 0;const next={...all(),...obj};localStorage.setItem('myriRecords',JSON.stringify(next));clearTimeout(autosaveTimer);autosaveTimer=null;clearForm(next[activeDate]||{date:activeDate});renderHistory();renderEvolution();alert('Respaldo restaurado.')}catch{alert('No se pudo leer ese respaldo.')}e.target.value=''};
 
 
-function weekDays(){
- const endKey=$('weekEnd')?.value||today();
- const end=new Date(endKey+'T12:00:00');
- const out=[];
- for(let i=6;i>=0;i--){
-   const d=new Date(end); d.setDate(d.getDate()-i);
-   const key=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-   out.push({date:key,data:all()[key]||null});
- }
- return out;
+const dayKey=d=>[String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+function reportDate(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'1900-01-01'||value>'9999-12-31')return null;
+ const d=new Date(value+'T12:00:00');
+ return dayKey(d)===value?d:null;
 }
-function avg(vals){const clean=vals.map(Number).filter(Number.isFinite);return clean.length?clean.reduce((a,b)=>a+b,0)/clean.length:null}
+function shiftReportDay(d,offset){const copy=new Date(d);copy.setDate(copy.getDate()+offset);return copy}
+let previousReportMode='week';
+function syncReportControls(){
+ const mode=$('reportMode').value,custom=mode==='custom';
+ if(custom&&previousReportMode!=='custom'){
+  const d=reportDate($('weekEnd').value)||reportDate(today());
+  $('reportStart').value=dayKey(shiftReportDay(d,-6));
+ }
+ previousReportMode=mode;
+ $('reportStartField').hidden=!custom;
+ $('reportStart').disabled=!custom;
+ $('reportEndLabel').textContent=mode==='month'?'Elige un día del mes':'Hasta';
+}
+function reportRange(){
+ const mode=$('reportMode').value;
+ let end=reportDate($('weekEnd').value),start;
+ if(!end)return {error:'Elige una fecha válida para el informe.'};
+ if(mode==='month'){
+  start=new Date(end.getFullYear(),end.getMonth(),1,12);
+  end=new Date(end.getFullYear(),end.getMonth()+1,0,12);
+ }else if(mode==='custom'){
+  start=reportDate($('reportStart').value);
+  if(!start)return {error:'Elige una fecha válida de inicio.'};
+ }else start=shiftReportDay(end,mode==='three'?-2:-6);
+ const first=dayKey(start),last=dayKey(end);
+ if(first<'1900-01-01')return {error:'Elige un periodo que empiece en 1900 o después.'};
+ if(first>last)return {error:'La fecha de inicio no puede ser posterior a la fecha final.'};
+ const keys=[];
+ for(let d=start;dayKey(d)<=last;d=shiftReportDay(d,1)){
+  if(keys.length===366)return {error:'Elige un periodo de hasta 366 días por PDF.'};
+  const key=dayKey(d);keys.push(key);if(key===last)break;
+ }
+ const records=all();
+ return {label:{week:'Informe semanal',month:'Informe mensual',three:'Informe de 3 días',custom:'Informe personalizado'}[mode],
+  days:keys.map(date=>({date,data:records[date]||null}))};
+}
+function avg(vals){const clean=vals.filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='').map(Number).filter(Number.isFinite);return clean.length?clean.reduce((a,b)=>a+b,0)/clean.length:null}
 function fmt(v,d=1){return v===null||!Number.isFinite(v)?'—':v.toFixed(d)}
 function escSvg(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 // Horas totales = sueño nocturno + siesta. No se presupone una siesta sin duración.
@@ -1154,15 +1208,28 @@ function shortDay(k){const d=new Date(k+'T12:00:00');return d.toLocaleDateString
 function metric(label,value,note=''){
  return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-note">${note}</div></div>`;
 }
+function periodMoodChart(days){
+ const groups=[];
+ for(let i=0;i<days.length;i+=31){
+  const block=days.slice(i,i+31);
+  if(days.length>31&&!block.some(x=>x.data?.moods?.length))continue;
+  groups.push((days.length>31?`<p class="hint">${block[0].date} a ${block.at(-1).date}</p>`:'')+lineChart(block));
+ }
+ return groups.join('')||'<p class="hint">Sin puntuaciones de ánimo registradas en este periodo.</p>';
+}
 function lineChart(days){
  const vals=days.map(x=>({sad:x.data?.moods?.length?avg(x.data.moods.map(m=>m.sad)):null,anx:x.data?.moods?.length?avg(x.data.moods.map(m=>m.anxiety)):null}));
  const W=620,H=220,L=38,R=12,T=15,B=35,plotW=W-L-R,plotH=H-T-B;
- const y=v=>T+(10-v)/10*plotH, x=i=>L+i*plotW/6;
+ const y=v=>T+(10-v)/10*plotH, x=i=>days.length===1?L+plotW/2:L+i*plotW/Math.max(1,days.length-1);
  let grid='';for(let v=0;v<=10;v+=2){grid+=`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="#e5ecea"/><text x="${L-9}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#65777b">${v}</text>`}
- let labels=days.map((d,i)=>`<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#65777b">${escSvg(shortDay(d.date))}</text>`).join('');
+ const labelStep=Math.max(1,Math.ceil(days.length/8));
+ let labels=days.map((d,i)=>{
+  if(i!==days.length-1&&(i%labelStep!==0||(labelStep>1&&days.length-1-i<labelStep/2)))return '';
+  return `<text x="${x(i)}" y="${H-10}" text-anchor="${i===0&&days.length>1?'start':i===days.length-1&&days.length>1?'end':'middle'}" font-size="10" fill="#65777b">${escSvg(d.date.slice(8)+'/'+d.date.slice(5,7))}</text>`;
+ }).join('');
  function series(key,color){let pts=vals.map((v,i)=>v[key]===null?null:`${x(i)},${y(v[key])}`).filter(Boolean);let path='';let chunks=[];let current=[];vals.forEach((v,i)=>{if(v[key]===null){if(current.length)chunks.push(current);current=[]}else current.push(`${x(i)},${y(v[key])}`)});if(current.length)chunks.push(current);path=chunks.map(c=>`<polyline points="${c.join(' ')}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join('');let dots=vals.map((v,i)=>v[key]===null?'':`<circle cx="${x(i)}" cy="${y(v[key])}" r="4" fill="${color}"/>`).join('');return path+dots}
- const svg=`<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica semanal de tristeza y ansiedad">${grid}${series('sad','#4c7d89')}${series('anx','#b47b65')}${labels}</svg>`;
- return vals.some(v=>v.sad!==null||v.anx!==null)?svg+`<div class="legend"><span><i style="background:#4c7d89"></i>Tristeza</span><span><i style="background:#b47b65"></i>Ansiedad</span></div>`:'<p class="hint">Sin puntuaciones de ánimo registradas esta semana.</p>';
+ const svg=`<svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de tristeza y ansiedad del periodo">${grid}${series('sad','#4c7d89')}${series('anx','#b47b65')}${labels}</svg>`;
+ return vals.some(v=>v.sad!==null||v.anx!==null)?svg+`<div class="legend"><span><i style="background:#4c7d89"></i>Tristeza</span><span><i style="background:#b47b65"></i>Ansiedad</span></div>`:'<p class="hint">Sin puntuaciones de ánimo registradas este periodo.</p>';
 }
 function sleepBars(days){
  const rows=days.map(({date,data})=>{
@@ -1175,7 +1242,7 @@ function sleepBars(days){
   ].join(' · ');
   return `<div style="margin:12px 0;break-inside:avoid"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="font-size:13px">${escSvg(shortDay(date))} · ${escSvg(date)}</strong><strong style="font-size:13px">${total===null?'—':fmt(total)+' h totales'}</strong></div><div style="height:10px;background:#e8efed;border-radius:9px;overflow:hidden;display:flex;margin:6px 0"><span style="background:#4c7d89;width:${nightWidth}%"></span><span style="background:#d5a16e;width:${napWidth}%"></span></div><div class="hint">${detail}</div></div>`;
  }).join('');
- return days.some(d=>sleepHours(d.data)!==null)?`<div class="legend"><span><i style="background:#4c7d89"></i>Sueño nocturno</span><span><i style="background:#d5a16e"></i>Siesta</span></div>${rows}`:'<p class="hint">Sin datos suficientes de sueño esta semana.</p>';
+ return days.some(d=>sleepHours(d.data)!==null)?`<div class="legend"><span><i style="background:#4c7d89"></i>Sueño nocturno</span><span><i style="background:#d5a16e"></i>Siesta</span></div>${rows}`:'<p class="hint">Sin datos suficientes de sueño este periodo.</p>';
 }
 function simpleVitalPlot(rows,key,label,unit,color){
  const vals=rows.map((v,i)=>({v:Number(v[key]),i,date:v.date,time:v.time})).filter(x=>Number.isFinite(x.v)&&x.v>0);
@@ -1196,16 +1263,26 @@ function vitalPlots(vitals){
  return out;
 }
 function renderEvolution(){
- const days=weekDays(),saved=days.filter(x=>x.data),entries=saved.reduce((n,x)=>n+(x.data.entries||[]).length,0);
+ const range=reportRange();
+ const info=$('reportRangeInfo');
+ $('weeklyPdf').disabled=!!range.error;
+ if(range.error){
+  info.textContent=range.error;
+  $('weeklyReport').replaceChildren();
+  for(const id of ['weeklySummary','moodChart','sleepChart','foodSummary','medSummary','vitalChart','eventSummary'])$(id).replaceChildren();
+  return false;
+ }
+ const days=range.days,saved=days.filter(x=>x.data),entries=saved.reduce((n,x)=>n+(x.data.entries||[]).length,0);
  const mood=saved.flatMap(x=>(x.data.moods||[])),sad=avg(mood.map(m=>m.sad)),anx=avg(mood.map(m=>m.anxiety));
  const sleeps=days.map(x=>sleepHours(x.data)).filter(x=>x!==null),sleepAvg=avg(sleeps);
  const meds=saved.flatMap(x=>x.data.medications||[]),taken=meds.filter(m=>m.taken).length;
  const vitals=saved.flatMap(x=>(x.data.vitals||[]).map(v=>({...v,date:x.date})));
  const foods=saved.reduce((n,x)=>n+(x.data.entries||[]).filter(e=>e.kind==='Alimento').length,0);
  const fluids=saved.reduce((n,x)=>n+(x.data.entries||[]).filter(e=>e.kind==='Líquido').length,0);
- const period=`${days[0].date} a ${days[6].date}`;
- $('weeklySummary').innerHTML=`<p class="hint">Periodo: <strong>${period}</strong></p><div class="metric-grid">
- ${metric('Días con registro',`${saved.length}/7`,'Los días vacíos no se cuentan como cero')}
+ const period=`${days[0].date} a ${days.at(-1).date}`;
+ info.textContent=`Periodo: ${period} (incluye ambas fechas).`;
+ $('weeklySummary').innerHTML=`<div class="metric-grid">
+ ${metric('Días con registro',`${saved.length}/${days.length}`,'Los días vacíos no se cuentan como cero')}
  ${metric('Registros por hora',entries,'Alimentos, líquidos, síntomas y otros')}
  ${metric('Tristeza promedio',sad===null?'—':fmt(sad)+'/10',mood.length+' puntuaciones disponibles')}
  ${metric('Ansiedad promedio',anx===null?'—':fmt(anx)+'/10',mood.length+' puntuaciones disponibles')}
@@ -1214,50 +1291,23 @@ function renderEvolution(){
  ${metric('Alimentos registrados',foods,'Entradas clasificadas como alimento')}
  ${metric('Líquidos registrados',fluids,'Entradas clasificadas como líquido')}
  </div>`;
- $('moodChart').innerHTML=lineChart(days);
+ $('moodChart').innerHTML=periodMoodChart(days);
  $('sleepChart').innerHTML=sleepBars(days);
- $('foodSummary').innerHTML=`<div class="metric-grid">${metric('Registros de alimentos',foods,'Durante los 7 días')}${metric('Registros de líquidos',fluids,'Durante los 7 días')}</div><div class="week-day"><strong>Resumen diario</strong>${days.map(x=>`<div class="dayitem"><span>${escSvg(x.date)}</span><span class="hint">${x.data?`${(x.data.entries||[]).filter(e=>e.kind==='Alimento').length} alimentos · ${(x.data.entries||[]).filter(e=>e.kind==='Líquido').length} líquidos`:'Sin registro'}</span></div>`).join('')}</div><p class="hint">Los totales de líquidos escritos en el campo de resumen diario se incluyen en el informe detallado.</p>`;
- $('medSummary').innerHTML=meds.length?`<p><strong>${taken}</strong> de <strong>${meds.length}</strong> dosis marcadas como tomadas en los días registrados.</p>${days.filter(x=>x.data).map(x=>{const ms=x.data.medications||[];return `<div class="dayitem"><span>${escSvg(x.date)}</span><span class="hint">${ms.filter(m=>m.taken).length}/${ms.length} marcadas como tomadas</span></div>`}).join('')}`:'<p class="hint">No hay medicamentos registrados en esta semana.</p>';
- $('vitalChart').innerHTML=vitals.length?vitalPlots(vitals)+vitals.map(v=>`<div class="week-day"><div class="week-day-head"><strong>${escSvg(v.date)} · ${escSvg(v.when||'Medición')} ${escSvg(v.time||'')}</strong></div><div class="inline"><span>PA: <b>${escSvg(v.bp||'—')}</b></span><span>FC: <b>${escSvg(v.hr||'—')} ${v.hr?'lpm':''}</b></span></div>${v.note?`<p class="hint">${escSvg(v.note)}</p>`:''}</div>`).join(''):'<p class="hint">Sin mediciones de presión arterial o frecuencia cardiaca esta semana.</p>';
+ $('foodSummary').innerHTML=`<div class="metric-grid">${metric('Registros de alimentos',foods,'En el periodo seleccionado')}${metric('Registros de líquidos',fluids,'En el periodo seleccionado')}</div><div class="week-day"><strong>Resumen diario</strong>${days.map(x=>`<div class="dayitem"><span>${escSvg(x.date)}</span><span class="hint">${x.data?`${(x.data.entries||[]).filter(e=>e.kind==='Alimento').length} alimentos · ${(x.data.entries||[]).filter(e=>e.kind==='Líquido').length} líquidos`:'Sin registro'}</span></div>`).join('')}</div><p class="hint">Los totales de líquidos escritos en el campo de resumen diario se incluyen en el informe detallado.</p>`;
+ $('medSummary').innerHTML=meds.length?`<p><strong>${taken}</strong> de <strong>${meds.length}</strong> dosis marcadas como tomadas en los días registrados.</p>${days.filter(x=>x.data).map(x=>{const ms=x.data.medications||[];return `<div class="dayitem"><span>${escSvg(x.date)}</span><span class="hint">${ms.filter(m=>m.taken).length}/${ms.length} marcadas como tomadas</span></div>`}).join('')}`:'<p class="hint">No hay medicamentos registrados en este periodo.</p>';
+ $('vitalChart').innerHTML=vitals.length?vitalPlots(vitals)+vitals.map(v=>`<div class="week-day"><div class="week-day-head"><strong>${escSvg(v.date)} · ${escSvg(v.when||'Medición')} ${escSvg(v.time||'')}</strong></div><div class="inline"><span>PA: <b>${escSvg(v.bp||'—')}</b></span><span>FC: <b>${escSvg(v.hr||'—')} ${v.hr?'lpm':''}</b></span></div>${v.note?`<p class="hint">${escSvg(v.note)}</p>`:''}</div>`).join(''):'<p class="hint">Sin mediciones de presión arterial o frecuencia cardiaca este periodo.</p>';
  const ev=days.filter(x=>x.data).map(x=>({date:x.date,d:x.data})).filter(x=>x.d.trigger||x.d.physical||x.d.helped||x.d.eventNotes||x.d.nightSymptoms||(x.d.specials||[]).length||(x.d.exercises||[]).length);
- $('eventSummary').innerHTML=ev.length?ev.map(x=>`<div class="week-day"><strong>${escSvg(x.date)}</strong>${x.d.eventTime?`<p><b>Hora/duración:</b> ${escSvg(x.d.eventTime)}</p>`:''}${x.d.intensity?`<p><b>Intensidad:</b> ${escSvg(x.d.intensity)}/10</p>`:''}${x.d.trigger?`<p><b>Contexto:</b> ${escSvg(x.d.trigger)}</p>`:''}${x.d.physical?`<p><b>Síntomas:</b> ${escSvg(x.d.physical)}</p>`:''}${x.d.helped?`<p><b>Qué ayudó:</b> ${escSvg(x.d.helped)}</p>`:''}${x.d.eventNotes?`<p><b>Notas:</b> ${escSvg(x.d.eventNotes)}</p>`:''}${x.d.nightSymptoms?`<p><b>Síntomas al final del día:</b> ${escSvg(x.d.nightSymptoms)}</p>`:''}${(x.d.specials||[]).map(v=>`<p><b>Actividad especial:</b> ${escSvg([v.activity,v.time,v.withWho,v.feeling,v.notes].filter(Boolean).join(' · '))}</p>`).join('')}${(x.d.exercises||[]).map(v=>`<p><b>Actividad física:</b> ${escSvg([v.activity||v.type,v.time,v.duration,v.intensity,v.symptoms,v.notes].filter(Boolean).join(' · '))}</p>`).join('')}</div>`).join(''):'<p class="hint">No hay eventos o notas relevantes registrados en esta semana.</p>';
- buildWeeklyReport(days,{saved,entries,sad,anx,sleepAvg,taken,meds,foods,fluids,vitals});
+ $('eventSummary').innerHTML=ev.length?ev.map(x=>`<div class="week-day"><strong>${escSvg(x.date)}</strong>${x.d.eventTime?`<p><b>Hora/duración:</b> ${escSvg(x.d.eventTime)}</p>`:''}${x.d.intensity?`<p><b>Intensidad:</b> ${escSvg(x.d.intensity)}/10</p>`:''}${x.d.trigger?`<p><b>Contexto:</b> ${escSvg(x.d.trigger)}</p>`:''}${x.d.physical?`<p><b>Síntomas:</b> ${escSvg(x.d.physical)}</p>`:''}${x.d.helped?`<p><b>Qué ayudó:</b> ${escSvg(x.d.helped)}</p>`:''}${x.d.eventNotes?`<p><b>Notas:</b> ${escSvg(x.d.eventNotes)}</p>`:''}${x.d.nightSymptoms?`<p><b>Síntomas al final del día:</b> ${escSvg(x.d.nightSymptoms)}</p>`:''}${(x.d.specials||[]).map(v=>`<p><b>Actividad especial:</b> ${escSvg([v.activity,v.time,v.withWho,v.feeling,v.notes].filter(Boolean).join(' · '))}</p>`).join('')}${(x.d.exercises||[]).map(v=>`<p><b>Actividad física:</b> ${escSvg([v.activity||v.type,v.time,v.duration,v.intensity,v.symptoms,v.notes].filter(Boolean).join(' · '))}</p>`).join('')}</div>`).join(''):'<p class="hint">No hay eventos o notas relevantes registrados en este periodo.</p>';
+ buildWeeklyReport(days,{saved,entries,sad,anx,sleepAvg,taken,meds,foods,fluids,vitals},range.label);
+ return true;
 }
-function buildWeeklyReport(days,stats){
- const period=`${days[0].date} a ${days[6].date}`;
+function buildWeeklyReport(days,stats,label){
+ const period=`${days[0].date} a ${days.at(-1).date}`;
 
  const safe=(v)=>esc(v??'—');
  const showTime=(v)=>v?` · ${safe(v)}`:'';
 
- const dayRows=days.map(x=>{
-  const d=x.data;
-  if(!d)return `<tr><td>${safe(x.date)}</td><td colspan="8">Sin registro</td></tr>`;
-
-  const m=d.moods||[];
-  const s=avg(m.map(z=>z.sad));
-  const a=avg(m.map(z=>z.anxiety));
-  const h=sleepHours(d);
-  const med=d.medications||[];
-  const tm=med.filter(z=>z.taken).length;
-  const meal=(d.entries||[]).filter(z=>z.kind==='Alimento').length;
-  const liq=(d.entries||[]).filter(z=>z.kind==='Líquido').length;
-  const v=(d.vitals||[]).map(z=>`${safe(z.time||z.when)} PA ${safe(z.bp)} / FC ${safe(z.hr)}`).join('<br>')||'—';
-  const note=[d.daynote,d.fluidTotal?`Líquidos: ${d.fluidTotal}`:''].filter(Boolean).map(safe).join('<br>')||'—';
-
-  return `<tr>
-   <td>${safe(x.date)}</td>
-   <td>${h===null?'—':fmt(h)+' h'}</td>
-   <td>${s===null?'—':fmt(s)}</td>
-   <td>${a===null?'—':fmt(a)}</td>
-   <td>${meal}</td>
-   <td>${liq}</td>
-   <td>${med.length?tm+'/'+med.length:'—'}</td>
-   <td>${v}</td>
-   <td>${note}</td>
-  </tr>`;
- }).join('');
-
- const foodBlocks=days.map(x=>{
+ const foodBlocks=days.filter(x=>x.data?.entries?.some(e=>e.kind==='Alimento')).map(x=>{
   const d=x.data;
   const entries=(d?.entries||[]).filter(e=>e.kind==='Alimento');
   return `<div class="report-food-day">
@@ -1291,25 +1341,38 @@ function buildWeeklyReport(days,stats){
   details.length?` <span class="report-list-meta">· ${details.map(safe).join(' · ')}</span>`:''
  }${note?`<br>${safe(note)}`:''}</li>`;
 
- const medBlocks=days.map(x=>{
+ const medsByDay=days.map(x=>{
   const medRows=list(x.data?.medications).filter(m=>clean(m.name));
-  const checkList=medRows.slice().sort(timeSort).map(m=>rowText(clean(m.name),[
-   clean(m.dose),asTime(m.time)?'Hora: '+asTime(m.time):'',
-   clean(m.when),m.taken===true?'Tomado':'Sin marcar'
-  ].filter(Boolean)));
-  // Older exports may contain medication text only in hourly entries. Do not
-  // turn these notes into confirmed doses, or count the same text twice.
+  // Older hourly notes carry no confirmation. Suppress only a duplicate
+  // description of a structured entry, not separate doses or times.
   const sameNote=(entry,m)=>{
    const content=norm(entry.detail),name=norm(m.name),dose=norm(m.dose);
    const looksSame=content===name||(dose&&(content===name+' '+dose||content===name+' · '+dose||content===name+' ('+dose+')'));
    return looksSame&&(!asTime(entry.time)||!asTime(m.time)||asTime(entry.time)===asTime(m.time));
   };
-  const notes=list(x.data?.entries).filter(e=>norm(e.kind)==='medicamento'&&clean(e.detail)&&!medRows.some(m=>sameNote(e,m))).sort(timeSort)
-   .map(e=>rowText(clean(e.detail),[asTime(e.time)?'Hora: '+asTime(e.time):'','Nota del registro por hora; estado no registrado'].filter(Boolean)));
-  return printDay(x,[...checkList,...notes],'Sin medicamentos registrados.');
- }).join('');
+  const recorded=medRows.map(m=>({
+   name:clean(m.name),dose:clean(m.dose),time:asTime(m.time),slot:clean(m.when),
+   state:m.taken===true?'Tomado':'Sin marcar',kind:m.taken===true?'taken':'unmarked'
+  }));
+  const notes=list(x.data?.entries).filter(e=>norm(e.kind)==='medicamento'&&clean(e.detail)&&!medRows.some(m=>sameNote(e,m)))
+   .map(e=>({name:clean(e.detail),dose:'',time:asTime(e.time),slot:'',state:'Nota sin confirmar',kind:'note'}));
+  return {date:x.date,rows:[...recorded,...notes].sort((a,b)=>timeSort(a,b)||a.name.localeCompare(b.name,'es'))};
+ }).filter(day=>day.rows.length);
+ const medCounts=medsByDay.flatMap(day=>day.rows).reduce((tot,row)=>(tot[row.kind]++,tot),{taken:0,unmarked:0,note:0});
+ const medTable=medsByDay.length?'<p class="report-note"><strong>'+medCounts.taken+' tomas marcadas</strong> · '+medCounts.unmarked+' sin marcar'+(medCounts.note?' · '+medCounts.note+' notas sin confirmar':'')+'</p>'+
+ `<table class="report-table report-med-table" aria-label="Tabla de medicamentos registrados">
+  <colgroup><col style="width:17%"><col style="width:28%"><col style="width:15%"><col style="width:20%"><col style="width:20%"></colgroup>
+  <thead><tr><th scope="col">Fecha</th><th scope="col">Medicamento</th><th scope="col">Dosis</th><th scope="col">Hora o momento</th><th scope="col">Registro</th></tr></thead>
+  ${medsByDay.map((day,idx)=>`<tbody class="${idx%2?'report-med-alt':''}">${day.rows.map(row=>`<tr>
+   <td class="report-med-date">${safe(day.date)}</td>
+   <td><strong>${safe(row.name)}</strong></td>
+   <td>${safe(row.dose||'—')}</td>
+   <td>${safe([row.time,row.slot].filter(Boolean).join(' · ')||'—')}</td>
+   <td><span class="report-med-status report-med-${row.kind}">${safe(row.state)}</span></td>
+  </tr>`).join('')}</tbody>`).join('')}
+ </table>`:'<p class="report-note">No hay medicamentos registrados en este periodo.</p>';
 
- const symptomBlocks=days.map(x=>{
+ const symptomBlocks=days.filter(x=>x.data).map(x=>{
   const d=x.data;
   if(!d)return printDay(x,[],'');
   const rows=[];
@@ -1329,20 +1392,20 @@ function buildWeeklyReport(days,stats){
   addLegacy(d.physical,d.eventTime,'Evento o malestar',intensityText(d.intensity));
   addLegacy(d.nightSymptoms,'','Final del día');
   for(const e of list(d.exercises))addLegacy(e.symptoms,e.time,'Actividad física');
-  return printDay(x,rows.sort(timeSort).map(s=>rowText(s.name,[
+  return rows.length?printDay(x,rows.sort(timeSort).map(s=>rowText(s.name,[
    s.time?'Hora: '+s.time:'',s.context,s.strength
-  ].filter(Boolean),s.notes)),'Sin síntomas registrados.');
+  ].filter(Boolean),s.notes)),'Sin síntomas registrados.'):'';
  }).join('');
 
- const eventBlocks=days.map(x=>{
+ const eventBlocks=days.filter(x=>x.data).map(x=>{
   const d=x.data;
   if(!d)return `<p><b>${safe(x.date)}:</b> Sin registro</p>`;
-  const notes=[d.eventTime,d.trigger,d.helped,d.eventNotes,...(d.specials||[]).map(v=>'Actividad especial: '+[v.activity,v.time,v.withWho,v.feeling,v.notes].filter(Boolean).join(' · ')),...(d.exercises||[]).map(v=>'Actividad física: '+[v.activity||v.type,v.time,v.duration,v.intensity,v.notes].filter(Boolean).join(' · '))].filter(Boolean);
-  return `<p><b>${safe(x.date)}:</b> ${notes.length?notes.map(safe).join(' · '):'Sin eventos u observaciones registrados'}</p>`;
+  const notes=[d.daynote,d.fluidTotal?`Líquidos: ${d.fluidTotal}`:'',d.eventTime,d.trigger,d.helped,d.eventNotes,...(d.specials||[]).map(v=>'Actividad especial: '+[v.activity,v.time,v.withWho,v.feeling,v.notes].filter(Boolean).join(' · ')),...(d.exercises||[]).map(v=>'Actividad física: '+[v.activity||v.type,v.time,v.duration,v.intensity,v.notes].filter(Boolean).join(' · '))].filter(Boolean);
+  return notes.length?`<p><b>${safe(x.date)}:</b> ${notes.map(safe).join(' · ')}</p>`:'';
  }).join('');
 
  const vitalData=stats.vitals||[];
- const vitalDetails=days.map(x=>{
+ const vitalDetails=days.filter(x=>x.data?.vitals?.length).map(x=>{
   const vs=x.data?.vitals||[];
   return `<div class="dayitem"><strong>${safe(x.date)}</strong>${
    vs.length
@@ -1353,15 +1416,15 @@ function buildWeeklyReport(days,stats){
 
  $('weeklyReport').innerHTML=`
  <div class="report-head">
-  <h1>Registro Myri · Informe semanal</h1>
-  <p>Periodo: ${period} · Generado: ${new Date().toLocaleDateString('es-MX')}</p>
+  <h1>Registro Myri · ${label}</h1>
+  <p>Periodo: ${period} · Generado: ${today()}</p>
   <p>Resumen descriptivo para revisión clínica. No constituye interpretación ni diagnóstico.</p>
  </div>
 
  <div class="report-section">
-  <h2>Indicadores de la semana</h2>
+  <h2>Indicadores del periodo</h2>
   <div class="report-grid">
-   ${metric('Días registrados',`${stats.saved.length}/7`,'')}
+   ${metric('Días registrados',`${stats.saved.length}/${days.length}`,'')}
    ${metric('Tristeza promedio',stats.sad===null?'—':fmt(stats.sad)+'/10','')}
    ${metric('Ansiedad promedio',stats.anx===null?'—':fmt(stats.anx)+'/10','')}
    ${metric('Sueño total promedio',stats.sleepAvg===null?'—':fmt(stats.sleepAvg)+' h','Incluye siestas registradas')}
@@ -1369,13 +1432,19 @@ function buildWeeklyReport(days,stats){
  </div>
 
  <div class="report-section">
+  <h2>Medicamentos registrados</h2>
+  <p class="report-note">“Sin marcar” y “Nota sin confirmar” no indican que se haya omitido una dosis. Solo aparecen fechas con medicamentos registrados.</p>
+  ${medTable}
+ </div>
+
+ <div class="report-section">
   <h2>Evolución emocional</h2>
-  ${lineChart(days)}
+  ${periodMoodChart(days)}
  </div>
 
  <div class="report-section">
   <h2>Sueño</h2>
-  ${sleepBars(days)}
+  ${sleepBars(days.filter(x=>sleepHours(x.data)!==null))}
  </div>
 
  <div class="report-section">
@@ -1385,46 +1454,37 @@ function buildWeeklyReport(days,stats){
  </div>
 
  <div class="report-section">
-  <h2>Detalle diario</h2>
-  <table class="report-table">
-   <thead><tr>
-    <th>Fecha</th><th>Sueño</th><th>Tristeza</th><th>Ansiedad</th>
-    <th>Alimentos</th><th>Líquidos</th><th>Medicamentos*</th>
-    <th>Signos vitales</th><th>Notas</th>
-   </tr></thead>
-   <tbody>${dayRows}</tbody>
-  </table>
-  <p class="report-note">* Medicamentos: dosis marcadas como tomadas / dosis listadas. Una casilla sin marcar no confirma una omisión. Los campos vacíos se muestran como “—”.</p>
- </div>
-
- <div class="report-section">
   <h2>Alimentación · Detalle por día y horario</h2>
-  ${foodBlocks}
+  ${foodBlocks||'<p class="report-note">No hay registros de alimentos en este periodo.</p>'}
  </div>
 
-
- <div class="report-section">
-  <h2>Medicamentos por día</h2>
-  <p class="report-note">“Sin marcar” indica que no se confirmó la toma en la app; no documenta una omisión.</p>
-  ${medBlocks}
- </div>
 
  <div class="report-section">
   <h2>Síntomas por día</h2>
   <p class="report-note">Un día sin síntomas registrados no confirma que no haya habido síntomas.</p>
-  ${symptomBlocks}
+  ${symptomBlocks||'<p class="report-note">No hay síntomas registrados en este periodo.</p>'}
  </div>
 
  <div class="report-section">
   <h2>Eventos y observaciones</h2>
-  ${eventBlocks}
+  ${eventBlocks||'<p class="report-note">No hay eventos u observaciones registrados en este periodo.</p>'}
  </div>
 
  <p class="report-note">Documento generado a partir de los datos introducidos en Registro Myri. Verificar la información con la persona que la registró.</p>
  `;
 }
 function printWeekly(){
- clearTimeout(autosaveTimer);persistRecord(false);renderEvolution();
+ if(!renderEvolution())return;
+ // Flush only a real pending edit; printing alone must not create a daily record.
+ if(autosaveTimer){
+  clearTimeout(autosaveTimer);
+  if(!persistRecord(false)){
+   $('reportRangeInfo').textContent='No se pudieron guardar los cambios de hoy. Usa Guardar ahora antes de generar el PDF.';
+   return;
+  }
+  autosaveTimer=null;
+  if(!renderEvolution())return;
+ }
  document.body.classList.add('print-weekly');
  // On Android the print preview may open after a short delay.
  window.addEventListener('afterprint',()=>document.body.classList.remove('print-weekly'),{once:true});
@@ -1433,8 +1493,11 @@ function printWeekly(){
 
 
 if($('weekEnd'))$('weekEnd').value=today();
+$('reportMode')?.addEventListener('change',()=>{syncReportControls();renderEvolution()});
+$('reportStart')?.addEventListener('change',renderEvolution);
 $('weekEnd')?.addEventListener('change',renderEvolution);
 $('weekToday')?.addEventListener('click',()=>{$('weekEnd').value=today();renderEvolution()});
+syncReportControls();
 $('refreshWeek')?.addEventListener('click',renderEvolution);
 $('weeklyPdf')?.addEventListener('click',printWeekly);
 
