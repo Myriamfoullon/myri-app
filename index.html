@@ -154,18 +154,22 @@ main:has(#cronologia.active) ~ .stickySave{display:none}
 .myri-history-search>.field:nth-child(-n+2){grid-column:1/-1}}
 
 
-#weeklyReport .report-med-table{width:100%;table-layout:fixed}
-#weeklyReport .report-med-table .report-med-date{font-variant-numeric:tabular-nums}
-#weeklyReport .report-med-table .report-med-alt td{background:#f4f8f7}
-#weeklyReport .report-med-table tbody tr:first-child td{border-top:1px solid #a5bdbc}
-#weeklyReport .report-med-table th,#weeklyReport .report-med-table td{vertical-align:top;overflow-wrap:anywhere}
-#weeklyReport .report-med-status{display:inline-block;padding:1px 4px;border-radius:4px;font-weight:600}
-#weeklyReport .report-med-taken{background:#e3f1e7;color:#214e36}
-#weeklyReport .report-med-unmarked,#weeklyReport .report-med-note{background:#f4eee4;color:#5d4422}
+#weeklyReport .report-med-week{margin:10px 0 14px}
+#weeklyReport .report-med-week h3{margin:0 0 4px;font-size:12px;break-after:avoid-page}
+#weeklyReport .report-med-matrix{width:100%;table-layout:fixed;font-size:10.5px;margin:0}
+#weeklyReport .report-med-matrix th,#weeklyReport .report-med-matrix td{padding:4px 5px;vertical-align:top;overflow-wrap:anywhere}
+#weeklyReport .report-med-matrix th:not(:first-child),#weeklyReport .report-med-matrix td{text-align:center}
+#weeklyReport .report-med-matrix tbody th{background:#f1f6f5}
+#weeklyReport .report-med-matrix th small{display:block;font-weight:400;color:#465a60}
+#weeklyReport .med-mark{display:block;font-variant-numeric:tabular-nums;white-space:nowrap}
+#weeklyReport .med-mark-ok{color:#24543f;font-weight:700}
+#weeklyReport .med-mark-unchecked{color:#634a20}
+#weeklyReport .med-no-record{color:#53676c}
+#weeklyReport .med-legend{margin-bottom:8px}
+#weeklyReport .med-legacy-line,#weeklyReport .med-legacy-title{margin:3px 0}
 @media print{
- body.print-weekly #weeklyReport .report-med-table thead{display:table-header-group}
- body.print-weekly #weeklyReport .report-med-table tbody{break-inside:auto}
- body.print-weekly #weeklyReport .report-med-table tr{break-inside:avoid-page}
+ body.print-weekly #weeklyReport .report-med-matrix thead{display:table-header-group}
+ body.print-weekly #weeklyReport .report-med-matrix tr{break-inside:avoid-page}
 }
 </style>
 </head>
@@ -373,7 +377,7 @@ main:has(#cronologia.active) ~ .stickySave{display:none}
   <h2>Informe PDF</h2>
   <p class="hint">Usa el periodo elegido arriba. En el cuadro de impresión, elige «Guardar como PDF».</p>
   <div class="report-actions"><button class="btn" id="weeklyPdf" type="button">Generar PDF</button><button class="btn secondary" id="refreshWeek" type="button">Actualizar resumen</button></div>
-  <p class="hint" id="reportBuild">Versión 2026.12.09.1</p>
+  <p class="hint" id="reportBuild">Versión 2026.12.09.2</p>
 </div>
 </section>
 <section id="historial" class="panel">
@@ -1305,7 +1309,6 @@ function buildWeeklyReport(days,stats,label){
  const period=`${days[0].date} a ${days.at(-1).date}`;
 
  const safe=(v)=>esc(v??'—');
- const showTime=(v)=>v?` · ${safe(v)}`:'';
 
  const foodBlocks=days.filter(x=>x.data?.entries?.some(e=>e.kind==='Alimento')).map(x=>{
   const d=x.data;
@@ -1341,36 +1344,53 @@ function buildWeeklyReport(days,stats,label){
   details.length?` <span class="report-list-meta">· ${details.map(safe).join(' · ')}</span>`:''
  }${note?`<br>${safe(note)}`:''}</li>`;
 
- const medsByDay=days.map(x=>{
-  const medRows=list(x.data?.medications).filter(m=>clean(m.name));
-  // Older hourly notes carry no confirmation. Suppress only a duplicate
-  // description of a structured entry, not separate doses or times.
-  const sameNote=(entry,m)=>{
-   const content=norm(entry.detail),name=norm(m.name),dose=norm(m.dose);
-   const looksSame=content===name||(dose&&(content===name+' '+dose||content===name+' · '+dose||content===name+' ('+dose+')'));
-   return looksSame&&(!asTime(entry.time)||!asTime(m.time)||asTime(entry.time)===asTime(m.time));
+ // One row per medication + recorded dose + slot, one column per day.
+ // Keep multiple records in the same cell, and never turn a blank into a missed dose.
+ const medDays=days.map(x=>{
+  const recorded=list(x.data?.medications).filter(m=>clean(m.name)).sort(timeSort);
+  const sameNote=(e,m)=>{
+   const val=norm(e.detail),name=norm(m.name),dose=norm(m.dose);
+   const matches=val===name||(dose&&[name+' '+dose,name+' · '+dose,name+' ('+dose+')'].includes(val));
+   return matches&&(!asTime(e.time)||!asTime(m.time)||asTime(e.time)===asTime(m.time));
   };
-  const recorded=medRows.map(m=>({
-   name:clean(m.name),dose:clean(m.dose),time:asTime(m.time),slot:clean(m.when),
-   state:m.taken===true?'Tomado':'Sin marcar',kind:m.taken===true?'taken':'unmarked'
-  }));
-  const notes=list(x.data?.entries).filter(e=>norm(e.kind)==='medicamento'&&clean(e.detail)&&!medRows.some(m=>sameNote(e,m)))
-   .map(e=>({name:clean(e.detail),dose:'',time:asTime(e.time),slot:'',state:'Nota sin confirmar',kind:'note'}));
-  return {date:x.date,rows:[...recorded,...notes].sort((a,b)=>timeSort(a,b)||a.name.localeCompare(b.name,'es'))};
- }).filter(day=>day.rows.length);
- const medCounts=medsByDay.flatMap(day=>day.rows).reduce((tot,row)=>(tot[row.kind]++,tot),{taken:0,unmarked:0,note:0});
- const medTable=medsByDay.length?'<p class="report-note"><strong>'+medCounts.taken+' tomas marcadas</strong> · '+medCounts.unmarked+' sin marcar'+(medCounts.note?' · '+medCounts.note+' notas sin confirmar':'')+'</p>'+
- `<table class="report-table report-med-table" aria-label="Tabla de medicamentos registrados">
-  <colgroup><col style="width:17%"><col style="width:28%"><col style="width:15%"><col style="width:20%"><col style="width:20%"></colgroup>
-  <thead><tr><th scope="col">Fecha</th><th scope="col">Medicamento</th><th scope="col">Dosis</th><th scope="col">Hora o momento</th><th scope="col">Registro</th></tr></thead>
-  ${medsByDay.map((day,idx)=>`<tbody class="${idx%2?'report-med-alt':''}">${day.rows.map(row=>`<tr>
-   <td class="report-med-date">${safe(day.date)}</td>
-   <td><strong>${safe(row.name)}</strong></td>
-   <td>${safe(row.dose||'—')}</td>
-   <td>${safe([row.time,row.slot].filter(Boolean).join(' · ')||'—')}</td>
-   <td><span class="report-med-status report-med-${row.kind}">${safe(row.state)}</span></td>
-  </tr>`).join('')}</tbody>`).join('')}
- </table>`:'<p class="report-note">No hay medicamentos registrados en este periodo.</p>';
+  const notes=list(x.data?.entries).filter(e=>norm(e.kind)==='medicamento'&&clean(e.detail)&&!recorded.some(m=>sameNote(e,m))).sort(timeSort);
+  return {date:x.date,recorded,notes};
+ });
+ const medShort=d=>d.slice(8)+'/'+d.slice(5,7);
+ const medMark=(m)=>{
+  const time=asTime(m.time),status=m.taken===true?'Tomada':'Sin marcar';
+  return `<span class="med-mark ${m.taken===true?'med-mark-ok':'med-mark-unchecked'}" title="${status}" aria-label="${status}${time?', '+safe(time):''}"><span aria-hidden="true">${m.taken===true?'✓':'○'}</span>${time?' '+safe(time):''}</span>`;
+ };
+ const medSections=[];
+ for(let i=0;i<medDays.length;i+=7){
+  const block=medDays.slice(i,i+7),rows=new Map();
+  for(const day of block)for(const m of day.recorded){
+   const name=clean(m.name),dose=clean(m.dose),slot=clean(m.when);
+   // Dose punctuation can distinguish different notations; preserve it.
+   const key=JSON.stringify([norm(name),norm(dose),norm(slot)]);
+   if(!rows.has(key))rows.set(key,{name,dose,slot,byDate:new Map()});
+   const cells=rows.get(key).byDate;
+   if(!cells.has(day.date))cells.set(day.date,[]);
+   cells.get(day.date).push(m);
+  }
+  const notes=block.filter(day=>day.notes.length);
+  if(!rows.size&&!notes.length)continue;
+  const ordered=[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')||a.dose.localeCompare(b.dose,'es')||a.slot.localeCompare(b.slot,'es'));
+  const bounds=block[0].date+(block.length>1?' a '+block.at(-1).date:'');
+  medSections.push(`<div class="report-med-week">
+   <h3>${safe(bounds)}</h3>
+   ${ordered.length?`<table class="report-table report-med-matrix" aria-label="Medicamentos del ${safe(bounds)}">
+    <colgroup><col style="width:32%">${block.map(()=>'<col>').join('')}</colgroup>
+    <thead><tr><th scope="col">Medicamento</th>${block.map(day=>`<th scope="col" aria-label="${safe(day.date)}">${safe(medShort(day.date))}</th>`).join('')}</tr></thead>
+    <tbody>${ordered.map(row=>`<tr>
+     <th scope="row"><strong>${safe(row.name)}</strong>${row.dose||row.slot?`<small>${[row.dose,row.slot].filter(Boolean).map(safe).join(' · ')}</small>`:''}</th>
+     ${block.map(day=>`<td>${row.byDate.has(day.date)?row.byDate.get(day.date).map(medMark).join(''):'<span class="med-no-record" aria-label="Sin registro">—</span>'}</td>`).join('')}
+    </tr>`).join('')}</tbody>
+   </table>`:''}
+   ${notes.length?`<p class="report-note med-legacy-title"><strong>Notas de medicamentos sin estado confirmado</strong></p>${notes.map(day=>`<p class="report-note med-legacy-line"><strong>${safe(medShort(day.date))}:</strong> ${day.notes.map(e=>`${asTime(e.time)?safe(asTime(e.time))+' ':''}${safe(clean(e.detail))}`).join(' · ')}</p>`).join('')}`:''}
+  </div>`);
+ }
+ const medTable=medSections.join('')||'<p class="report-note">No hay medicamentos registrados en este periodo.</p>';
 
  const symptomBlocks=days.filter(x=>x.data).map(x=>{
   const d=x.data;
@@ -1405,15 +1425,6 @@ function buildWeeklyReport(days,stats,label){
  }).join('');
 
  const vitalData=stats.vitals||[];
- const vitalDetails=days.filter(x=>x.data?.vitals?.length).map(x=>{
-  const vs=x.data?.vitals||[];
-  return `<div class="dayitem"><strong>${safe(x.date)}</strong>${
-   vs.length
-   ?vs.map(v=>`<p>${safe(v.when||'Momento no especificado')}${showTime(v.time)} · PA ${safe(v.bp)} · FC ${safe(v.hr)} lpm${v.note?` · ${safe(v.note)}`:''}</p>`).join('')
-   :' <p class="hint">Sin mediciones registradas</p>'
-  }</div>`;
- }).join('');
-
  $('weeklyReport').innerHTML=`
  <div class="report-head">
   <h1>Registro Myri · ${label}</h1>
@@ -1432,12 +1443,6 @@ function buildWeeklyReport(days,stats,label){
  </div>
 
  <div class="report-section">
-  <h2>Medicamentos registrados</h2>
-  <p class="report-note">“Sin marcar” y “Nota sin confirmar” no indican que se haya omitido una dosis. Solo aparecen fechas con medicamentos registrados.</p>
-  ${medTable}
- </div>
-
- <div class="report-section">
   <h2>Evolución emocional</h2>
   ${periodMoodChart(days)}
  </div>
@@ -1450,7 +1455,6 @@ function buildWeeklyReport(days,stats,label){
  <div class="report-section">
   <h2>Presión arterial y frecuencia cardiaca</h2>
   ${vitalData.length?vitalPlots(vitalData):'<p class="hint">No hay mediciones de signos vitales en este periodo.</p>'}
-  ${vitalDetails}
  </div>
 
  <div class="report-section">
@@ -1458,6 +1462,12 @@ function buildWeeklyReport(days,stats,label){
   ${foodBlocks||'<p class="report-note">No hay registros de alimentos en este periodo.</p>'}
  </div>
 
+
+ <div class="report-section">
+  <h2>Medicamentos registrados</h2>
+  <p class="report-note med-legend"><strong>✓</strong> Marcada como tomada &nbsp; <strong>○</strong> Sin marcar &nbsp; <strong>—</strong> Sin registro. Ni ○ ni — indican que se omitió una toma. Si se anotó una hora, se muestra junto al símbolo.</p>
+  ${medTable}
+ </div>
 
  <div class="report-section">
   <h2>Síntomas por día</h2>
